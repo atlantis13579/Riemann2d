@@ -56,15 +56,16 @@ namespace Riemann2D
                 OperatorAvailability Entry;
                 try
                 {
-                    if (Backend == 0) Entry = {true, "CPU available"};
+                    if (Backend == 0)
+                        Entry = {true, "CPU available"};
                     else if (Backend == 1)
                     {
-                        const auto& Info = GetCudaBackendInfo();
+                        const Riemann2D::CudaBackendInfo& Info = GetCudaBackendInfo();
                         Entry = {Info.Available, Info.Message};
                     }
                     else
                     {
-                        const auto& Info = Backend == 2 ? GetComputeShaderBackendInfo() : GetMetalBackendInfo();
+                        const Riemann2D::ComputeShaderBackendInfo& Info = Backend == 2 ? GetComputeShaderBackendInfo() : GetMetalBackendInfo();
                         Entry = {Info.Available, Info.Message};
                     }
                 }
@@ -72,7 +73,8 @@ namespace Riemann2D
                 {
                     Entry = {false, Error.what()};
                 }
-                for (auto& Operation : Result) Operation[Backend] = Entry;
+                for (std::array<Riemann2D::OperatorAvailability, 4> &Operation : Result)
+                    Operation[Backend] = Entry;
             }
             return Result;
         }
@@ -91,7 +93,8 @@ namespace Riemann2D
         const int O = static_cast<int>(Operation), B = static_cast<int>(Backend);
         static const OperatorAvailability Invalid{false, "Unknown operator or backend"};
         static const OperatorAvailability CPU{true, "CPU available"};
-        if (O < 0 || O >= 3 || B < 0 || B >= 4) return Invalid;
+        if (O < 0 || O >= 3 || B < 0 || B >= 4)
+            return Invalid;
         return B == 0 ? CPU : GetCapabilities()[O][B];
     }
 

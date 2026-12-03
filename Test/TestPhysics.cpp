@@ -121,7 +121,7 @@ R2_TEST("Tilted falling box receives angular impulse at ground contact")
 R2_TEST("Dynamic box settles on a static box")
 {
     PhysicsWorld2D world;
-    const auto groundShape = std::make_shared<Box2>(Vector2{5.0f, 0.5f});
+    const std::shared_ptr<Riemann2D::Box2> groundShape = std::make_shared<Box2>(Vector2{5.0f, 0.5f});
     RigidBodyDesc2D ground;
     ground.Type = BodyType2D::Static;
     ground.Shape = groundShape;
@@ -175,7 +175,8 @@ R2_TEST("Distance constraint converges to its configured length in PhysicsWorld"
     distance.BodyB = &body;
     distance.Length = 1.0f;
     world.AddConstraint(std::make_unique<DistanceConstraint2D>(distance));
-    for (int step = 0; step < 60; ++step) world.Step(1.0f / 120.0f);
+    for (int step = 0; step < 60; ++step)
+        world.Step(1.0f / 120.0f);
     R2_REQUIRE(NearlyEqual((body.GetTransform().Position - anchor.GetTransform().Position).Length(),
                            1.0f, 0.03f));
 }
@@ -190,7 +191,7 @@ R2_TEST("Physics world removes a live mouse constraint safely")
     RigidBody2D& body = world.CreateBody(bodyDescription);
     MouseConstraintDesc2D mouseDescription;
     mouseDescription.Body = &body;
-    auto mouse = std::make_unique<MouseConstraint2D>(mouseDescription);
+    std::unique_ptr<Riemann2D::MouseConstraint2D> mouse = std::make_unique<MouseConstraint2D>(mouseDescription);
     MouseConstraint2D* mousePointer = mouse.get();
     world.AddConstraint(std::move(mouse));
 
@@ -203,31 +204,33 @@ R2_TEST("Physics world removes a live mouse constraint safely")
 
 R2_TEST("Revolute and prismatic constraints remove forbidden position error")
 {
-    auto anchor = MakeConstraintBody(BodyType2D::Static, Vector2::Zero());
-    auto revoluteBody = MakeConstraintBody(BodyType2D::Dynamic, Vector2::Zero());
+    std::unique_ptr<Riemann2D::RigidBody2D> anchor = MakeConstraintBody(BodyType2D::Static, Vector2::Zero());
+    std::unique_ptr<Riemann2D::RigidBody2D> revoluteBody = MakeConstraintBody(BodyType2D::Dynamic, Vector2::Zero());
     RevoluteConstraintDesc2D revoluteDescription;
     revoluteDescription.BodyA = anchor.get();
     revoluteDescription.BodyB = revoluteBody.get();
     RevoluteConstraint2D revolute(revoluteDescription);
     revoluteBody->SetTransform({{1.0f, -0.8f}, 0.0f});
-    for (int iteration = 0; iteration < 20; ++iteration) revolute.SolvePosition();
+    for (int iteration = 0; iteration < 20; ++iteration)
+        revolute.SolvePosition();
     R2_REQUIRE(revoluteBody->GetTransform().Position.Length() < 0.03f);
 
-    auto sliderBody = MakeConstraintBody(BodyType2D::Dynamic, {0.0f, 2.0f});
+    std::unique_ptr<Riemann2D::RigidBody2D> sliderBody = MakeConstraintBody(BodyType2D::Dynamic, {0.0f, 2.0f});
     PrismaticConstraintDesc2D prismaticDescription;
     prismaticDescription.BodyA = anchor.get();
     prismaticDescription.BodyB = sliderBody.get();
     prismaticDescription.LocalAxisA = Vector2::UnitX();
     PrismaticConstraint2D prismatic(prismaticDescription);
-    for (int iteration = 0; iteration < 20; ++iteration) prismatic.SolvePosition();
+    for (int iteration = 0; iteration < 20; ++iteration)
+        prismatic.SolvePosition();
     R2_REQUIRE(std::abs(sliderBody->GetTransform().Position.Y) < 0.03f);
 }
 
 R2_TEST("All supported constraint types produce finite state")
 {
-    auto anchor = MakeConstraintBody(BodyType2D::Static, {0.0f, 2.0f});
-    auto bodyA = MakeConstraintBody(BodyType2D::Dynamic, {-1.0f, 0.0f});
-    auto bodyB = MakeConstraintBody(BodyType2D::Dynamic, {1.0f, 0.0f});
+    std::unique_ptr<Riemann2D::RigidBody2D> anchor = MakeConstraintBody(BodyType2D::Static, {0.0f, 2.0f});
+    std::unique_ptr<Riemann2D::RigidBody2D> bodyA = MakeConstraintBody(BodyType2D::Dynamic, {-1.0f, 0.0f});
+    std::unique_ptr<Riemann2D::RigidBody2D> bodyB = MakeConstraintBody(BodyType2D::Dynamic, {1.0f, 0.0f});
 
     WeldConstraintDesc2D weldDesc; weldDesc.BodyA = anchor.get(); weldDesc.BodyB = bodyA.get();
     WheelConstraintDesc2D wheelDesc; wheelDesc.BodyA = anchor.get(); wheelDesc.BodyB = bodyA.get();
@@ -273,7 +276,7 @@ namespace
 
     SolverRun RunSingleContact(ContactSolverType2D type, SolverBackend2D backend)
     {
-        const auto shape = std::make_shared<Box2>(Vector2{1.0f, 1.0f});
+        const std::shared_ptr<Riemann2D::Box2> shape = std::make_shared<Box2>(Vector2{1.0f, 1.0f});
         RigidBodyDesc2D groundDescription;
         groundDescription.Type = BodyType2D::Static;
         groundDescription.Shape = shape;
@@ -357,7 +360,8 @@ R2_TEST("Physics world can step with the LCP SIMD solver")
     box.Shape = std::make_shared<Box2>(Vector2{0.5f, 0.5f});
     box.Transform.Position = {0.0f, 2.0f};
     RigidBody2D& body = world.CreateBody(box);
-    for (int step = 0; step < 180; ++step) world.Step(1.0f / 120.0f);
+    for (int step = 0; step < 180; ++step)
+        world.Step(1.0f / 120.0f);
     R2_REQUIRE(body.GetTransform().Position.Y > 0.4f);
     R2_REQUIRE(body.GetTransform().Position.Y < 0.7f);
 }

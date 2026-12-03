@@ -50,7 +50,8 @@ namespace Riemann2D
             const AirParameters p = *parameters;
             const int w = p.Width + (component == 0), h = p.Height + (component == 1);
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= w * h) return;
+            if (i >= w * h)
+                return;
             const int x = i % w, y = i / w;
             if ((component == 0 && (x == 0 || x == w - 1)) || (component == 1 && (y == 0 || y == h - 1)))
             { result[i] = 0.0f; return; }
@@ -71,13 +72,15 @@ namespace Riemann2D
         __global__ void ComputeCenters(const float* u, const float* v, Float2* centers, int w, int h)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i < w * h) centers[i] = Center(u, v, i % w, i / w, w);
+            if (i < w * h)
+                centers[i] = Center(u, v, i % w, i / w, w);
         }
         __global__ void ComputeCurl(const Float2* velocity, float* curl, const AirParameters* parameters)
         {
             const AirParameters p = *parameters;
             const int i = blockIdx.x * blockDim.x + threadIdx.x, w = p.Width, h = p.Height;
-            if (i >= w * h) return;
+            if (i >= w * h)
+                return;
             const int x = i % w, y = i / w;
             curl[i] = x > 0 && x + 1 < w && y > 0 && y + 1 < h ?
                 0.5f * ((velocity[i + 1].Y - velocity[i - 1].Y) * p.InverseX -
@@ -87,7 +90,8 @@ namespace Riemann2D
         {
             const AirParameters p = *parameters;
             const int i = blockIdx.x * blockDim.x + threadIdx.x, w = p.Width, h = p.Height;
-            if (i >= w * h) return;
+            if (i >= w * h)
+                return;
             const int x = i % w, y = i / w;
             Float2 value{0.0f, 0.0f};
             if (p.Vorticity > 0.0f && x > 0 && x + 1 < w && y > 0 && y + 1 < h)
@@ -107,21 +111,28 @@ namespace Riemann2D
             if (i < (p.Width + 1) * p.Height)
             {
                 const int x = i % (p.Width + 1), y = i / (p.Width + 1);
-                if (x > 0 && x < p.Width) u[i] += 0.5f * p.TimeStep * (force[y * p.Width + x - 1].X + force[y * p.Width + x].X);
+                if (x > 0 && x < p.Width)
+                    u[i] += 0.5f * p.TimeStep * (force[y * p.Width + x - 1].X + force[y * p.Width + x].X);
             }
             if (i < p.Width * (p.Height + 1))
             {
                 const int x = i % p.Width, y = i / p.Width;
-                if (y > 0 && y < p.Height) v[i] += 0.5f * p.TimeStep * (force[(y - 1) * p.Width + x].Y + force[y * p.Width + x].Y);
+                if (y > 0 && y < p.Height)
+                    v[i] += 0.5f * p.TimeStep * (force[(y - 1) * p.Width + x].Y + force[y * p.Width + x].Y);
             }
         }
         __global__ void PreparePressure(const float* u, const float* v, Level level, const AirParameters* parameters)
         {
             const AirParameters p = *parameters;
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Width * p.Height) return;
+            if (i >= p.Width * p.Height)
+                return;
             const int x = i % p.Width, y = i / p.Width;
-            if (level.Solid[i] >= 0) { level.Pressure[i] = level.RHS[i] = 0; return; }
+            if (level.Solid[i] >= 0)
+            {
+                level.Pressure[i] = level.RHS[i] = 0;
+                return;
+            }
             level.Pressure[i] = 0.0f;
             level.RHS[i] = -(u[y * (p.Width + 1) + x + 1] - u[y * (p.Width + 1) + x]) * p.InverseX -
                            (v[(y + 1) * p.Width + x] - v[y * p.Width + x]) * p.InverseY;
@@ -134,9 +145,11 @@ namespace Riemann2D
         __global__ void Smooth(Level level, int parity)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= level.Width * level.Height) return;
+            if (i >= level.Width * level.Height)
+                return;
             const int x = i % level.Width, y = i / level.Width;
-            if (((x + y) & 1) != parity) return;
+            if (((x + y) & 1) != parity)
+                return;
             const float sum = NeighborSum(level.Pressure, level, x, y, i);
             level.Pressure[i] += 1.15f * ((sum + level.RHS[i]) * level.InverseDiagonal[i] - level.Pressure[i]);
         }
@@ -144,7 +157,8 @@ namespace Riemann2D
         {
             __shared__ float pressure[16];
             const int i = threadIdx.x, count = level.Width * level.Height;
-            if (i < count) pressure[i] = level.Pressure[i];
+            if (i < count)
+                pressure[i] = level.Pressure[i];
             __syncthreads();
             for (int iteration = 0; iteration < 40; ++iteration)
                 for (int parity = 0; parity < 2; ++parity)
@@ -157,13 +171,19 @@ namespace Riemann2D
                     }
                     __syncthreads();
                 }
-            if (i < count) level.Pressure[i] = pressure[i];
+            if (i < count)
+                level.Pressure[i] = pressure[i];
         }
         __global__ void Residual(Level level)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= level.Width * level.Height) return;
-            if (level.InverseDiagonal[i] == 0) { level.Residual[i] = 0; return; }
+            if (i >= level.Width * level.Height)
+                return;
+            if (level.InverseDiagonal[i] == 0)
+            {
+                level.Residual[i] = 0;
+                return;
+            }
             level.Residual[i] = level.RHS[i] - level.Pressure[i] / level.InverseDiagonal[i] +
                 NeighborSum(level.Pressure, level, i % level.Width, i / level.Width, i);
         }
@@ -185,20 +205,24 @@ namespace Riemann2D
             sums[threadIdx.x] = value; __syncthreads();
             for (int stride = 128; stride > 0; stride /= 2)
             {
-                if (threadIdx.x < stride) sums[threadIdx.x] += sums[threadIdx.x + stride];
+                if (threadIdx.x < stride)
+                    sums[threadIdx.x] += sums[threadIdx.x + stride];
                 __syncthreads();
             }
-            if (threadIdx.x == 0) atomicAdd(coarse.Mean, sums[0]);
+            if (threadIdx.x == 0)
+                atomicAdd(coarse.Mean, sums[0]);
         }
         __global__ void RemoveMean(Level level)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x, count = level.Width * level.Height;
-            if (i < count) level.RHS[i] -= *level.Mean / count;
+            if (i < count)
+                level.RHS[i] -= *level.Mean / count;
         }
         __global__ void Prolong(Level fine, Level coarse)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= fine.Width * fine.Height || fine.Solid[i] >= 0) return;
+            if (i >= fine.Width * fine.Height || fine.Solid[i] >= 0)
+                return;
             fine.Pressure[i] += Sample(coarse.Width, coarse.Height,
                 (i % fine.Width + 0.5f) * coarse.Width / fine.Width - 0.5f,
                 (i / fine.Width + 0.5f) * coarse.Height / fine.Height - 0.5f).Read(coarse.Pressure);
@@ -210,14 +234,18 @@ namespace Riemann2D
             if (i < (p.Width + 1) * p.Height)
             {
                 const int x = i % (p.Width + 1), y = i / (p.Width + 1);
-                if (x > 0 && x < p.Width) u[i] -= (pressure[y * p.Width + x] - pressure[y * p.Width + x - 1]) * p.InverseX;
-                else u[i] = 0.0f;
+                if (x > 0 && x < p.Width)
+                    u[i] -= (pressure[y * p.Width + x] - pressure[y * p.Width + x - 1]) * p.InverseX;
+                else
+                    u[i] = 0.0f;
             }
             if (i < p.Width * (p.Height + 1))
             {
                 const int x = i % p.Width, y = i / p.Width;
-                if (y > 0 && y < p.Height) v[i] -= (pressure[y * p.Width + x] - pressure[(y - 1) * p.Width + x]) * p.InverseY;
-                else v[i] = 0.0f;
+                if (y > 0 && y < p.Height)
+                    v[i] -= (pressure[y * p.Width + x] - pressure[(y - 1) * p.Width + x]) * p.InverseY;
+                else
+                    v[i] = 0.0f;
             }
         }
         __device__ Float2 ClipTrace(Float2 start, Float2 end, const int* solid, int w, int h)
@@ -228,7 +256,8 @@ namespace Riemann2D
             {
                 Float2 p = start + ((float)i/steps)*delta;
                 int x = (int)floorf(p.X+.5f), y = (int)floorf(p.Y+.5f);
-                if (x >= 0 && x < w && y >= 0 && y < h && solid[y*w+x] >= 0) return previous;
+                if (x >= 0 && x < w && y >= 0 && y < h && solid[y * w + x] >= 0)
+                    return previous;
                 previous = p;
             }
             return end;
@@ -238,10 +267,11 @@ namespace Riemann2D
         {
             const AirParameters p = *parameters;
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Width * p.Height) return;
+            if (i >= p.Width * p.Height)
+                return;
             const int x = i % p.Width, y = i / p.Width;
             const Float2 velocity = Center(u, v, x, y, p.Width); centers[i] = velocity;
-            const auto donor = ClipTrace({(float)x,(float)y}, {x-p.TimeStep*p.InverseX*velocity.X,y-p.TimeStep*p.InverseY*velocity.Y}, solid, p.Width,p.Height);
+            const Float2 donor = ClipTrace({(float)x,(float)y}, {x-p.TimeStep*p.InverseX*velocity.X,y-p.TimeStep*p.InverseY*velocity.Y}, solid, p.Width,p.Height);
             forward[i] = solid[i] >= 0 ? 0 : Sample(p.Width,p.Height,donor.X,donor.Y).Read(density);
         }
         __global__ void CorrectDensity(const float* density, const float* forward, const Float2* centers,
@@ -249,14 +279,15 @@ namespace Riemann2D
         {
             const AirParameters p = *parameters;
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Width * p.Height) return;
+            if (i >= p.Width * p.Height)
+                return;
             const int x = i % p.Width, y = i / p.Width;
             const float dx = p.TimeStep * p.InverseX * centers[i].X, dy = p.TimeStep * p.InverseY * centers[i].Y;
             float value = forward[i];
             if (p.MacCormack)
             {
-                const auto ahead = ClipTrace({(float)x,(float)y},{x+dx,y+dy},solid,p.Width,p.Height);
-                const auto back = ClipTrace({(float)x,(float)y},{x-dx,y-dy},solid,p.Width,p.Height);
+                const Float2 ahead = ClipTrace({(float)x,(float)y},{x+dx,y+dy},solid,p.Width,p.Height);
+                const Float2 back = ClipTrace({(float)x,(float)y},{x-dx,y-dy},solid,p.Width,p.Height);
                 const float reverse = Sample(p.Width,p.Height,ahead.X,ahead.Y).Read(forward);
                 value = Sample(p.Width,p.Height,back.X,back.Y).Limit(value + 0.5f * (density[i] - reverse), density);
             }
@@ -266,17 +297,20 @@ namespace Riemann2D
         __global__ void CoarsenMask(Level fine, Level coarse)
         {
             int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= coarse.Width * coarse.Height) return;
+            if (i >= coarse.Width * coarse.Height)
+                return;
             int x = 2 * (i % coarse.Width), y = 2 * (i / coarse.Width), solid = 0;
             for (int dy = 0; dy < 2 && y + dy < fine.Height; ++dy)
                 for (int dx = 0; dx < 2 && x + dx < fine.Width; ++dx)
-                    if (fine.Solid[(y + dy) * fine.Width + x + dx] < 0) solid = -1;
+                    if (fine.Solid[(y + dy) * fine.Width + x + dx] < 0)
+                        solid = -1;
             coarse.Solid[i] = solid;
         }
         __global__ void MaskDiagonal(Level l)
         {
             int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= l.Width * l.Height) return;
+            if (i >= l.Width * l.Height)
+                return;
             int x = i % l.Width, y = i / l.Width;
             float diagonal = l.Solid[i] >= 0 ? 0 :
                 ((x > 0 && l.Solid[i-1] < 0) + (x+1 < l.Width && l.Solid[i+1] < 0)) * l.WeightX +
@@ -287,18 +321,22 @@ namespace Riemann2D
                                         const int* head, const int* next, int count)
         {
             int i = blockIdx.x*blockDim.x+threadIdx.x;
-            if (i >= count) return;
+            if (i >= count)
+                return;
             float value = solid[i] < 0 ? density[i] : 0;
-            for (int source = head[i]; source >= 0; source = next[source]) value += density[source];
+            for (int source = head[i]; source >= 0; source = next[source])
+                value += density[source];
             result[i] = value;
         }
         __global__ void EnforceSolid(float* u, float* v, const int* bu, const int* bv,
                                     const float* vu, const float* vv, const AirParameters* parameters)
         {
-            const auto p = *parameters;
+            const AirParameters p = *parameters;
             int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i < (p.Width+1)*p.Height && bu[i] >= 0) u[i] = vu[i];
-            if (i < p.Width*(p.Height+1) && bv[i] >= 0) v[i] = vv[i];
+            if (i < (p.Width + 1) * p.Height && bu[i] >= 0)
+                u[i] = vu[i];
+            if (i < p.Width * (p.Height + 1) && bv[i] >= 0)
+                v[i] = vv[i];
         }
         struct LevelBuffers
         {
@@ -309,7 +347,12 @@ namespace Riemann2D
         {
             cudaGraphExec_t Instance = nullptr;
             ~Graph() { Reset(); }
-            void Reset() { if (Instance) cudaGraphExecDestroy(Instance); Instance = nullptr; }
+            void Reset()
+            {
+                if (Instance)
+                    cudaGraphExecDestroy(Instance);
+                Instance = nullptr;
+            }
         };
         class AirSolver final : public CudaAirSolver
         {
@@ -330,22 +373,30 @@ namespace Riemann2D
             void Cycle(std::size_t index)
             {
                 Level level = Levels[index];
-                if (index + 1 == Levels.size()) { SmoothCoarsest<<<1, 32, 0, Queue.Handle>>>(level); return; }
+                if (index + 1 == Levels.size())
+                {
+                    SmoothCoarsest<<<1, 32, 0, Queue.Handle>>>(level);
+                    return;
+                }
                 for (int iteration = 0; iteration < 2; ++iteration)
-                    for (int parity = 0; parity < 2; ++parity) Smooth<<<Blocks(level.Width * level.Height), 256, 0, Queue.Handle>>>(level, parity);
+                    for (int parity = 0; parity < 2; ++parity)
+                        Smooth<<<Blocks(level.Width * level.Height), 256, 0, Queue.Handle>>>(level, parity);
                 Residual<<<Blocks(level.Width * level.Height), 256, 0, Queue.Handle>>>(level);
                 Level coarse = Levels[index + 1];
                 Check(cudaMemsetAsync(coarse.Mean, 0, sizeof(float), Queue.Handle));
                 Restrict<<<Blocks(coarse.Width * coarse.Height), 256, 0, Queue.Handle>>>(level, coarse);
-                if (!HasBoundary) RemoveMean<<<Blocks(coarse.Width * coarse.Height), 256, 0, Queue.Handle>>>(coarse);
+                if (!HasBoundary)
+                    RemoveMean<<<Blocks(coarse.Width * coarse.Height), 256, 0, Queue.Handle>>>(coarse);
                 Cycle(index + 1);
                 Prolong<<<Blocks(level.Width * level.Height), 256, 0, Queue.Handle>>>(level, coarse);
                 for (int iteration = 0; iteration < 2; ++iteration)
-                    for (int parity = 0; parity < 2; ++parity) Smooth<<<Blocks(level.Width * level.Height), 256, 0, Queue.Handle>>>(level, parity);
+                    for (int parity = 0; parity < 2; ++parity)
+                        Smooth<<<Blocks(level.Width * level.Height), 256, 0, Queue.Handle>>>(level, parity);
             }
             void SynchronizeBoundary()
             {
-                if (!HasBoundary) return;
+                if (!HasBoundary)
+                    return;
                 const int n = Width*Height;
                 DisplaceDensity<<<Blocks(n),256,0,Queue.Handle>>>(Density.Data,DensityScratch.Data,
                     Storage[0].Solid.Data,DisplacementHead.Data,DisplacementNext.Data,n);
@@ -376,11 +427,13 @@ namespace Riemann2D
                         EnforceSolid<<<Blocks(std::max(nu,nv)),256,0,Queue.Handle>>>(U.Data,V.Data,BlockU.Data,BlockV.Data,BoundaryU.Data,BoundaryV.Data,Parameters.Data);
                     for (std::size_t l = 0; l < Levels.size(); ++l)
                     {
-                        if (l) CoarsenMask<<<Blocks(Levels[l].Width*Levels[l].Height),256,0,Queue.Handle>>>(Levels[l-1],Levels[l]);
+                        if (l)
+                            CoarsenMask<<<Blocks(Levels[l].Width * Levels[l].Height), 256, 0, Queue.Handle>>>(Levels[l - 1], Levels[l]);
                         MaskDiagonal<<<Blocks(Levels[l].Width*Levels[l].Height),256,0,Queue.Handle>>>(Levels[l]);
                     }
                     PreparePressure<<<Blocks(n), 256, 0, Queue.Handle>>>(U.Data, V.Data, Levels[0], Parameters.Data);
-                    for (int iteration = 0; iteration < Cycles; ++iteration) Cycle(0);
+                    for (int iteration = 0; iteration < Cycles; ++iteration)
+                        Cycle(0);
                     ApplyPressure<<<Blocks(std::max(nu, nv)), 256, 0, Queue.Handle>>>(U.Data, V.Data, Levels[0].Pressure, Parameters.Data);
                     if (HasBoundary)
                         EnforceSolid<<<Blocks(std::max(nu,nv)),256,0,Queue.Handle>>>(U.Data,V.Data,BlockU.Data,BlockV.Data,BoundaryU.Data,BoundaryV.Data,Parameters.Data);
@@ -400,7 +453,8 @@ namespace Riemann2D
                     cudaStreamCaptureStatus status;
                     if (cudaStreamIsCapturing(Queue.Handle, &status) == cudaSuccess && status != cudaStreamCaptureStatusNone)
                         cudaStreamEndCapture(Queue.Handle, &captured);
-                    if (captured) cudaGraphDestroy(captured);
+                    if (captured)
+                        cudaGraphDestroy(captured);
                     throw;
                 }
             }
@@ -418,7 +472,7 @@ namespace Riemann2D
                 const Vector2 extent{width * cellSize.X, height * cellSize.Y};
                 for (;;)
                 {
-                    Storage.emplace_back(); auto& storage = Storage.back();
+                    Storage.emplace_back(); LevelBuffers& storage = Storage.back();
                     const int count = width * height;
                     storage.Pressure.Reserve(count); storage.RHS.Reserve(count); storage.Residual.Reserve(count);
                     storage.Solid.Reserve(count);
@@ -432,7 +486,8 @@ namespace Riemann2D
                     Check(cudaMemcpy(storage.InverseDiagonal.Data, inverse.data(), count * sizeof(float), cudaMemcpyHostToDevice));
                     Levels.push_back({width, height, wx, wy, storage.Pressure.Data, storage.RHS.Data,
                         storage.Residual.Data, storage.InverseDiagonal.Data, storage.Mean.Data, storage.Solid.Data});
-                    if (width <= 4 && height <= 4) break;
+                    if (width <= 4 && height <= 4)
+                        break;
                     width = (width + 1) / 2; height = (height + 1) / 2;
                 }
             }
@@ -447,8 +502,18 @@ namespace Riemann2D
                     const int cycles = std::max(boundary ? 24 : 1, (settings.PressureIterations + 7) / 8);
                     if (width != Width || height != Height || cellSize.X != CellSize.X || cellSize.Y != CellSize.Y)
                         Resize(width, height, cellSize);
-                    if (HasBoundary != (boundary != nullptr)) { StepGraph.Reset(); ProjectionGraph.Reset(); HasBoundary = boundary != nullptr; }
-                    if (Cycles != cycles) { StepGraph.Reset(); ProjectionGraph.Reset(); Cycles = cycles; }
+                    if (HasBoundary != (boundary != nullptr))
+                    {
+                        StepGraph.Reset();
+                        ProjectionGraph.Reset();
+                        HasBoundary = boundary != nullptr;
+                    }
+                    if (Cycles != cycles)
+                    {
+                        StepGraph.Reset();
+                        ProjectionGraph.Reset();
+                        Cycles = cycles;
+                    }
                     const AirParameters p{width, height, 1.0f / cellSize.X, 1.0f / cellSize.Y, deltaTime,
                         std::max(settings.VelocityDiffusion, 0.0f), settings.VorticityStrength,
                         std::exp(-std::max(settings.DensityDissipation, 0.0f) * deltaTime), settings.UseMacCormack ? 1 : 0};
@@ -466,16 +531,20 @@ namespace Riemann2D
                         Check(cudaMemcpyAsync(BoundaryU.Data,boundary->VelocityU.data(),u.size()*sizeof(float),cudaMemcpyHostToDevice,Queue.Handle));
                         Check(cudaMemcpyAsync(BoundaryV.Data,boundary->VelocityV.data(),v.size()*sizeof(float),cudaMemcpyHostToDevice,Queue.Handle));
                     }
-                    else Check(cudaMemsetAsync(Storage[0].Solid.Data,255,width*height*sizeof(int),Queue.Handle));
-                    if (synchronizeOnly) SynchronizeBoundary();
+                    else
+                        Check(cudaMemsetAsync(Storage[0].Solid.Data,255,width*height*sizeof(int),Queue.Handle));
+                    if (synchronizeOnly)
+                        SynchronizeBoundary();
                     else
                     {
                         Graph& graph = projectOnly ? ProjectionGraph : StepGraph;
-                        if (!graph.Instance) Capture(graph, projectOnly);
+                        if (!graph.Instance)
+                            Capture(graph, projectOnly);
                         Check(cudaGraphLaunch(graph.Instance, Queue.Handle));
                     }
                     pressure.resize(static_cast<std::size_t>(width) * height);
-                    if (!synchronizeOnly) Check(cudaMemcpyAsync(pressure.data(), Levels[0].Pressure, pressure.size() * sizeof(float), cudaMemcpyDeviceToHost, Queue.Handle));
+                    if (!synchronizeOnly)
+                        Check(cudaMemcpyAsync(pressure.data(), Levels[0].Pressure, pressure.size() * sizeof(float), cudaMemcpyDeviceToHost, Queue.Handle));
                     Check(cudaMemcpyAsync(ReadU.data(), U.Data, u.size() * sizeof(float), cudaMemcpyDeviceToHost, Queue.Handle));
                     Check(cudaMemcpyAsync(ReadV.data(), V.Data, v.size() * sizeof(float), cudaMemcpyDeviceToHost, Queue.Handle));
                     Check(cudaMemcpyAsync(ReadDensity.data(), Density.Data, density.size() * sizeof(float), cudaMemcpyDeviceToHost, Queue.Handle));
@@ -485,7 +554,8 @@ namespace Riemann2D
                 }
                 catch (const std::exception& exception)
                 {
-                    if (Queue.Handle) cudaStreamSynchronize(Queue.Handle);
+                    if (Queue.Handle)
+                        cudaStreamSynchronize(Queue.Handle);
                     error = exception.what(); return false;
                 }
             }

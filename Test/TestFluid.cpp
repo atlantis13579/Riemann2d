@@ -1,3 +1,4 @@
+#include <functional>
 #include "Test.h"
 #include "Collision/Box2.h"
 #include "Dynamics/PhysicsWorld2D.h"
@@ -39,8 +40,9 @@ R2_TEST("Fluid density constraints preserve a resting block without artificial e
     FluidSimulation2D fluid;
     fluid.GetSettings().Gravity = Vector2::Zero();
     fluid.CreateBlock({-2.0f, 0.0f}, {2.0f, 4.0f}, 0.16f);
-    const auto initial = fluid.GetParticles();
-    for (int step = 0; step < 120; ++step) fluid.Step(1.0f / 60.0f);
+    const std::vector<Riemann2D::FluidParticle2D> initial = fluid.GetParticles();
+    for (int step = 0; step < 120; ++step)
+        fluid.Step(1.0f / 60.0f);
     for (std::size_t i = 0; i < initial.size(); ++i)
     {
         R2_REQUIRE((fluid.GetParticles()[i].Position - initial[i].Position).Length() < 0.02f);
@@ -56,9 +58,10 @@ R2_TEST("Fluid settled pool remains finite with bounded compression")
     fluid.GetSettings().BoundsMinimum = {-2.0f, -1.0f};
     fluid.GetSettings().BoundsMaximum = {2.0f, 5.0f};
     fluid.CreateBlock({-1.8f, 0.0f}, {1.8f, 2.8f}, 0.18f);
-    for (int step = 0; step < 360; ++step) fluid.Step(1.0f / 60.0f);
+    for (int step = 0; step < 360; ++step)
+        fluid.Step(1.0f / 60.0f);
     float meanDensity = 0.0f;
-    for (const auto& particle : fluid.GetParticles())
+    for (const Riemann2D::FluidParticle2D& particle : fluid.GetParticles())
     {
         R2_REQUIRE(std::isfinite(particle.Velocity.SquareLength()));
         R2_REQUIRE(particle.Velocity.Length() < 15.0f);
@@ -73,14 +76,16 @@ R2_TEST("Fluid particles fall under gravity and remain inside bounds")
 {
     FluidSimulation2D fluid;
     fluid.CreateBlock({-1.0f, 3.0f}, {1.0f, 5.0f}, 0.3f);
-    const auto centerY = [&fluid]
+    const std::function<float()> centerY = [&fluid]
     {
         float sum = 0.0f;
-        for (const FluidParticle2D& particle : fluid.GetParticles()) sum += particle.Position.Y;
+        for (const FluidParticle2D &particle : fluid.GetParticles())
+            sum += particle.Position.Y;
         return sum / static_cast<float>(fluid.GetParticles().size());
     };
     const float initialCenter = centerY();
-    for (int step = 0; step < 90; ++step) fluid.Step(1.0f / 120.0f);
+    for (int step = 0; step < 90; ++step)
+        fluid.Step(1.0f / 120.0f);
     R2_REQUIRE(centerY() < initialCenter - 0.5f);
     const FluidSettings2D& settings = fluid.GetSettings();
     for (const FluidParticle2D& particle : fluid.GetParticles())
@@ -115,7 +120,8 @@ R2_TEST("Rotated fluid container keeps particles sealed in local bounds")
     settings.ContainerTransform.Angle = 0.7f;
     fluid.CreateBlock({-0.8f, -0.8f}, {0.8f, 0.8f}, 0.3f);
 
-    for (int step = 0; step < 120; ++step) fluid.Step(1.0f / 120.0f);
+    for (int step = 0; step < 120; ++step)
+        fluid.Step(1.0f / 120.0f);
 
     for (const FluidParticle2D& particle : fluid.GetParticles())
     {
@@ -139,7 +145,7 @@ R2_TEST("Fluid force field makes a low-density box buoyant")
     bodyDescription.Density = 0.5f;
     bodyDescription.LinearDamping = 0.0f;
     RigidBody2D& body = world.CreateBody(bodyDescription);
-    auto coupling = std::make_unique<FluidRigidCoupling2D>(&fluid);
+    std::unique_ptr<Riemann2D::FluidRigidCoupling2D> coupling = std::make_unique<FluidRigidCoupling2D>(&fluid);
     FluidRigidCouplingResult2D result;
     R2_REQUIRE(coupling->Evaluate(body, result));
     R2_REQUIRE(result.ActiveSampleCount == result.SampleCount);
@@ -166,13 +172,14 @@ R2_TEST("Compute Shader liquid selection preserves state or reports unavailable 
 {
     FluidSimulation2D fluid;
     fluid.CreateBlock({-1.0f, 1.0f}, {1.0f, 3.0f}, 0.16f);
-    const auto particles = fluid.GetParticles();
+    const std::vector<Riemann2D::FluidParticle2D> particles = fluid.GetParticles();
     const bool selected = fluid.SetBackend(NativeBackend);
     R2_REQUIRE(selected == GetOperatorAvailability(GpuOperator::Liquid, NativeBackend).Available);
     R2_REQUIRE(fluid.GetParticles().size() == particles.size());
     for (std::size_t i = 0; i < particles.size(); ++i)
         R2_REQUIRE((particles[i].Position - fluid.GetParticles()[i].Position).SquareLength() == 0.0f);
-    if (!selected) R2_REQUIRE(!fluid.GetBackendError().empty());
+    if (!selected)
+        R2_REQUIRE(!fluid.GetBackendError().empty());
     fluid.Step(1.0f / 60.0f);
     R2_REQUIRE(fluid.GetBackend() == (selected ? NativeBackend : FluidComputeBackend::CPU));
     R2_REQUIRE(fluid.SetBackend(FluidComputeBackend::CPU));
@@ -186,16 +193,16 @@ R2_TEST("Compute Shader liquid can switch directly to and from CUDA without rese
     { std::cout << "[SKIP] Both GPU backends are required\n"; return; }
     FluidSimulation2D fluid;
     fluid.CreateBlock({-1.0f, 1.0f}, {1.0f, 3.0f}, 0.16f);
-    for (auto backend : {NativeBackend, FluidComputeBackend::CUDA, NativeBackend})
+    for (Riemann2D::FluidComputeBackend backend : {NativeBackend, FluidComputeBackend::CUDA, NativeBackend})
     {
-        const auto particles = fluid.GetParticles();
+        const std::vector<Riemann2D::FluidParticle2D> particles = fluid.GetParticles();
         R2_REQUIRE(fluid.SetBackend(backend));
         for (std::size_t i = 0; i < particles.size(); ++i)
         {
             R2_REQUIRE((particles[i].Position - fluid.GetParticles()[i].Position).SquareLength() == 0.0f);
             R2_REQUIRE((particles[i].Velocity - fluid.GetParticles()[i].Velocity).SquareLength() == 0.0f);
         }
-        auto cpu = fluid; cpu.SetBackend(FluidComputeBackend::CPU);
+        Riemann2D::FluidSimulation2D cpu = fluid; cpu.SetBackend(FluidComputeBackend::CPU);
         fluid.Step(1.0f / 120.0f); cpu.Step(1.0f / 120.0f);
         R2_REQUIRE(fluid.GetBackend() == backend);
         for (std::size_t i = 0; i < particles.size(); ++i)
@@ -205,15 +212,20 @@ R2_TEST("Compute Shader liquid can switch directly to and from CUDA without rese
 
 R2_TEST("Compute Shader liquid pressure and viscosity agree with CPU for a compressed rotated block")
 {
-    if (!GetOperatorAvailability(GpuOperator::Liquid, NativeBackend).Available) { std::cout << "[SKIP] Compute Shader GPU unavailable\n"; return; }
+    if (!GetOperatorAvailability(GpuOperator::Liquid, NativeBackend).Available)
+    {
+        std::cout << "[SKIP] Compute Shader GPU unavailable\n";
+        return;
+    }
     FluidSimulation2D cpu;
     cpu.GetSettings().ContainerTransform = {{0.4f, 1.0f}, 0.27f};
     cpu.CreateBlock({-1.0f, 1.0f}, {1.0f, 3.0f}, 0.16f);
     cpu.GetSettings().RestKernelDensity = cpu.GetKernelRestDensity() * 0.9f;
-    auto gpu = cpu;
+    Riemann2D::FluidSimulation2D gpu = cpu;
     R2_REQUIRE(gpu.SetBackend(NativeBackend));
     cpu.Step(1.0f / 60.0f); gpu.Step(1.0f / 60.0f);
-    if (!gpu.GetBackendError().empty()) std::cout << gpu.GetBackendError() << "\n";
+    if (!gpu.GetBackendError().empty())
+        std::cout << gpu.GetBackendError() << "\n";
     R2_REQUIRE(gpu.GetBackend() == NativeBackend);
     for (std::size_t i = 0; i < cpu.GetParticles().size(); ++i)
     {
@@ -221,18 +233,20 @@ R2_TEST("Compute Shader liquid pressure and viscosity agree with CPU for a compr
         R2_REQUIRE((cpu.GetParticles()[i].Velocity - gpu.GetParticles()[i].Velocity).Length() < 0.03f);
         R2_REQUIRE(std::abs(cpu.GetParticles()[i].Density - gpu.GetParticles()[i].Density) < 0.005f);
     }
-    auto copy = gpu;
+    Riemann2D::FluidSimulation2D copy = gpu;
     copy.GetSettings().Gravity = {0.0f, 0.0f};
-    const auto original = gpu.GetParticles();
+    const std::vector<Riemann2D::FluidParticle2D> original = gpu.GetParticles();
     copy.Step(1.0f / 60.0f);
     R2_REQUIRE((original[0].Position - gpu.GetParticles()[0].Position).SquareLength() == 0.0f);
-    for (int step = 0; step < 180; ++step) gpu.Step(1.0f / 60.0f);
-    if (!gpu.GetBackendError().empty()) std::cout << gpu.GetBackendError() << "\n";
+    for (int step = 0; step < 180; ++step)
+        gpu.Step(1.0f / 60.0f);
+    if (!gpu.GetBackendError().empty())
+        std::cout << gpu.GetBackendError() << "\n";
     R2_REQUIRE(gpu.GetBackend() == NativeBackend);
-    for (const auto& particle : gpu.GetParticles())
+    for (const Riemann2D::FluidParticle2D& particle : gpu.GetParticles())
     {
         R2_REQUIRE(std::isfinite(particle.Velocity.SquareLength()));
-        const auto local = gpu.GetSettings().ContainerTransform.InverseTransformPoint(particle.Position);
+        const Riemann2D::Vector2 local = gpu.GetSettings().ContainerTransform.InverseTransformPoint(particle.Position);
         R2_REQUIRE(local.X >= gpu.GetSettings().BoundsMinimum.X - 0.001f);
         R2_REQUIRE(local.Y >= gpu.GetSettings().BoundsMinimum.Y - 0.001f);
         R2_REQUIRE(local.X <= gpu.GetSettings().BoundsMaximum.X + 0.001f);
@@ -242,11 +256,15 @@ R2_TEST("Compute Shader liquid pressure and viscosity agree with CPU for a compr
 
 R2_TEST("Compute Shader liquid resource failure falls back without losing the current host state")
 {
-    if (!GetOperatorAvailability(GpuOperator::Liquid, NativeBackend).Available) { std::cout << "[SKIP] Compute Shader GPU unavailable\n"; return; }
+    if (!GetOperatorAvailability(GpuOperator::Liquid, NativeBackend).Available)
+    {
+        std::cout << "[SKIP] Compute Shader GPU unavailable\n";
+        return;
+    }
     FluidSimulation2D cpu;
     cpu.CreateBlock({0.0f, 0.0f}, {1.0f, 1.0f}, 0.2f);
     cpu.GetSettings().BoundsMaximum = {100000.0f, 100000.0f};
-    auto gpu = cpu;
+    Riemann2D::FluidSimulation2D gpu = cpu;
     gpu.SetBackend(NativeBackend);
     gpu.Step(1.0f / 60.0f); cpu.Step(1.0f / 60.0f);
     R2_REQUIRE(gpu.GetBackend() == FluidComputeBackend::CPU);
@@ -264,13 +282,14 @@ R2_TEST("CUDA liquid selection preserves state or reports unavailable support")
 {
     FluidSimulation2D fluid;
     fluid.CreateBlock({-1.0f, 1.0f}, {1.0f, 3.0f}, 0.16f);
-    const auto particles = fluid.GetParticles();
+    const std::vector<Riemann2D::FluidParticle2D> particles = fluid.GetParticles();
     const bool selected = fluid.SetBackend(FluidComputeBackend::CUDA);
     R2_REQUIRE(selected == GetCudaBackendInfo().Available);
     R2_REQUIRE(fluid.GetParticles().size() == particles.size());
     for (std::size_t i = 0; i < particles.size(); ++i)
         R2_REQUIRE((particles[i].Position - fluid.GetParticles()[i].Position).SquareLength() == 0.0f);
-    if (!selected) R2_REQUIRE(!fluid.GetBackendError().empty());
+    if (!selected)
+        R2_REQUIRE(!fluid.GetBackendError().empty());
     fluid.Step(1.0f / 60.0f);
     R2_REQUIRE(fluid.GetBackend() == (selected ? FluidComputeBackend::CUDA : FluidComputeBackend::CPU));
     R2_REQUIRE(fluid.SetBackend(FluidComputeBackend::CPU));
@@ -280,12 +299,16 @@ R2_TEST("CUDA liquid selection preserves state or reports unavailable support")
 
 R2_TEST("CUDA liquid pressure and viscosity agree with CPU for a compressed rotated block")
 {
-    if (!GetCudaBackendInfo().Available) { std::cout << "[SKIP] CUDA GPU unavailable\n"; return; }
+    if (!GetCudaBackendInfo().Available)
+    {
+        std::cout << "[SKIP] CUDA GPU unavailable\n";
+        return;
+    }
     FluidSimulation2D cpu;
     cpu.GetSettings().ContainerTransform = {{0.4f, 1.0f}, 0.27f};
     cpu.CreateBlock({-1.0f, 1.0f}, {1.0f, 3.0f}, 0.16f);
     cpu.GetSettings().RestKernelDensity = cpu.GetKernelRestDensity() * 0.9f;
-    auto gpu = cpu;
+    Riemann2D::FluidSimulation2D gpu = cpu;
     R2_REQUIRE(gpu.SetBackend(FluidComputeBackend::CUDA));
     cpu.Step(1.0f / 60.0f); gpu.Step(1.0f / 60.0f);
     R2_REQUIRE(gpu.GetBackend() == FluidComputeBackend::CUDA);
@@ -295,17 +318,18 @@ R2_TEST("CUDA liquid pressure and viscosity agree with CPU for a compressed rota
         R2_REQUIRE((cpu.GetParticles()[i].Velocity - gpu.GetParticles()[i].Velocity).Length() < 0.03f);
         R2_REQUIRE(std::abs(cpu.GetParticles()[i].Density - gpu.GetParticles()[i].Density) < 0.005f);
     }
-    auto copy = gpu;
+    Riemann2D::FluidSimulation2D copy = gpu;
     copy.GetSettings().Gravity = {0.0f, 0.0f};
-    const auto original = gpu.GetParticles();
+    const std::vector<Riemann2D::FluidParticle2D> original = gpu.GetParticles();
     copy.Step(1.0f / 60.0f);
     R2_REQUIRE((original[0].Position - gpu.GetParticles()[0].Position).SquareLength() == 0.0f);
-    for (int step = 0; step < 180; ++step) gpu.Step(1.0f / 60.0f);
+    for (int step = 0; step < 180; ++step)
+        gpu.Step(1.0f / 60.0f);
     R2_REQUIRE(gpu.GetBackend() == FluidComputeBackend::CUDA);
-    for (const auto& particle : gpu.GetParticles())
+    for (const Riemann2D::FluidParticle2D& particle : gpu.GetParticles())
     {
         R2_REQUIRE(std::isfinite(particle.Velocity.SquareLength()));
-        const auto local = gpu.GetSettings().ContainerTransform.InverseTransformPoint(particle.Position);
+        const Riemann2D::Vector2 local = gpu.GetSettings().ContainerTransform.InverseTransformPoint(particle.Position);
         R2_REQUIRE(local.X >= gpu.GetSettings().BoundsMinimum.X - 0.001f);
         R2_REQUIRE(local.Y >= gpu.GetSettings().BoundsMinimum.Y - 0.001f);
         R2_REQUIRE(local.X <= gpu.GetSettings().BoundsMaximum.X + 0.001f);
@@ -315,11 +339,15 @@ R2_TEST("CUDA liquid pressure and viscosity agree with CPU for a compressed rota
 
 R2_TEST("CUDA liquid resource failure falls back without losing the current host state")
 {
-    if (!GetCudaBackendInfo().Available) { std::cout << "[SKIP] CUDA GPU unavailable\n"; return; }
+    if (!GetCudaBackendInfo().Available)
+    {
+        std::cout << "[SKIP] CUDA GPU unavailable\n";
+        return;
+    }
     FluidSimulation2D cpu;
     cpu.CreateBlock({0.0f, 0.0f}, {1.0f, 1.0f}, 0.2f);
     cpu.GetSettings().BoundsMaximum = {100000.0f, 100000.0f};
-    auto gpu = cpu;
+    Riemann2D::FluidSimulation2D gpu = cpu;
     gpu.SetBackend(FluidComputeBackend::CUDA);
     gpu.Step(1.0f / 60.0f); cpu.Step(1.0f / 60.0f);
     R2_REQUIRE(gpu.GetBackend() == FluidComputeBackend::CPU);

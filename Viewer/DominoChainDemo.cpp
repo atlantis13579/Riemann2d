@@ -7,33 +7,45 @@ namespace Riemann2D::Viewer
 {
     void BuildDominoChainDemo(PhysicsWorld2D& world)
     {
-        const auto box = [&](Vector2 position, Vector2 halfExtent, BodyType2D type,
-                             float angle = 0.0f,
-                             float density = 1.0f, float friction = 0.45f)
+        struct BoxCallable
         {
-            RigidBodyDesc2D body;
-            body.Type = type;
-            body.Shape = std::make_shared<Box2>(halfExtent);
-            body.Transform = {position, angle};
-            body.Density = density;
-            body.Friction = friction;
-            body.Restitution = 0.0f;
-            world.CreateBody(body);
-        };
-        const auto ball = [&](Vector2 position, float radius,
-                              float density, float restitution)
-        {
-            RigidBodyDesc2D body;
-            body.Shape = std::make_shared<Sphere2>(radius);
-            body.Transform.Position = position;
-            body.Density = density;
-            body.Friction = 0.2f;
-            body.Restitution = restitution;
-            world.CreateBody(body);
-        };
+            PhysicsWorld2D& world;
 
-        constexpr auto fixed = BodyType2D::Static;
-        constexpr auto dynamic = BodyType2D::Dynamic;
+            void operator()(Vector2 position, Vector2 halfExtent, BodyType2D type,
+                                 float angle = 0.0f,
+                                 float density = 1.0f, float friction = 0.45f) const
+            {
+                RigidBodyDesc2D body;
+                body.Type = type;
+                body.Shape = std::make_shared<Box2>(halfExtent);
+                body.Transform = {position, angle};
+                body.Density = density;
+                body.Friction = friction;
+                body.Restitution = 0.0f;
+                world.CreateBody(body);
+            }
+        };
+        const BoxCallable box{world};
+        struct BallCallable
+        {
+            PhysicsWorld2D& world;
+
+            void operator()(Vector2 position, float radius,
+                                  float density, float restitution) const
+            {
+                RigidBodyDesc2D body;
+                body.Shape = std::make_shared<Sphere2>(radius);
+                body.Transform.Position = position;
+                body.Density = density;
+                body.Friction = 0.2f;
+                body.Restitution = restitution;
+                world.CreateBody(body);
+            }
+        };
+        const BallCallable ball{world};
+
+        constexpr Riemann2D::BodyType2D fixed = BodyType2D::Static;
+        constexpr Riemann2D::BodyType2D dynamic = BodyType2D::Dynamic;
         box({10.0f, -0.3f}, {16.0f, 0.3f}, fixed);
 
         // Project the 3D chain onto XY; the falling cylinder becomes a heavy disk.

@@ -50,7 +50,8 @@ namespace Riemann2D
 
     bool DestructionSet2D::Fracture(const Vector2& impactPoint, float impulseStrength)
     {
-        if (Fractured || IntactVertices.size() < 3) return false;
+        if (Fractured || IntactVertices.size() < 3)
+            return false;
         std::vector<std::vector<Vector2>> fragments;
         FractureRecursive(IntactVertices, TargetPieceCount, 1, fragments);
         for (const std::vector<Vector2>& vertices : fragments)
@@ -58,9 +59,11 @@ namespace Riemann2D
             DestructionPiece2D piece;
             piece.Position = PolygonCentroid2D(vertices);
             piece.LocalVertices.reserve(vertices.size());
-            for (const Vector2& vertex : vertices) piece.LocalVertices.push_back(vertex - piece.Position);
+            for (const Vector2 &vertex : vertices)
+                piece.LocalVertices.push_back(vertex - piece.Position);
             Vector2 direction = (piece.Position - impactPoint).SafeUnit();
-            if (direction.SquareLength() <= Epsilon) direction = Vector2::UnitX();
+            if (direction.SquareLength() <= Epsilon)
+                direction = Vector2::UnitX();
             piece.Velocity = impulseStrength * direction;
             piece.AngularVelocity = 0.35f * impulseStrength *
                 std::sin(piece.Position.X * 1.73f + piece.Position.Y * 0.61f);
@@ -73,7 +76,8 @@ namespace Riemann2D
 
     void DestructionSet2D::CreateFragmentBodies()
     {
-        if (World == nullptr) return;
+        if (World == nullptr)
+            return;
         for (DestructionPiece2D& piece : Pieces)
         {
             RigidBodyDesc2D description;
@@ -91,7 +95,8 @@ namespace Riemann2D
 
     void DestructionSet2D::Step(float deltaTime)
     {
-        if (!Fractured || deltaTime <= 0.0f) return;
+        if (!Fractured || deltaTime <= 0.0f)
+            return;
         deltaTime = std::min(deltaTime, 1.0f / 30.0f);
         const float damping = std::exp(-Settings.LinearDamping * deltaTime);
         for (DestructionPiece2D& piece : Pieces)
@@ -113,7 +118,8 @@ namespace Riemann2D
             if (minimumY < Settings.GroundHeight)
             {
                 piece.Position.Y += Settings.GroundHeight - minimumY;
-                if (piece.Velocity.Y < 0.0f) piece.Velocity.Y *= -Settings.Restitution;
+                if (piece.Velocity.Y < 0.0f)
+                    piece.Velocity.Y *= -Settings.Restitution;
                 piece.Velocity.X *= 0.85f;
                 piece.AngularVelocity *= 0.82f;
             }

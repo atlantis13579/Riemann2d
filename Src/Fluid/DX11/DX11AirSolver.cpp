@@ -13,9 +13,10 @@ namespace Riemann2D
     namespace
     {
         using namespace DX11Compute;
-        const char *AirShaders =
+        const char *AirShaderParts[] = {
 #include "AirDX11Kernels.h"
-            ;
+        };
+        const std::string AirShaders = std::string(AirShaderParts[0]) + AirShaderParts[1];
         struct Level
         {
             int Width, Height;
@@ -63,7 +64,7 @@ namespace Riemann2D
             }
             void Cycle(std::size_t index)
             {
-                auto &level = Levels[index];
+                Riemann2D::Level &level = Levels[index];
                 const int count = level.Width * level.Height;
                 Constants p;
                 p.Integer(16, level.Width);
@@ -76,18 +77,27 @@ namespace Riemann2D
                     Dispatch(SmoothCoarsest, bindings, p, 256);
                     return;
                 }
-                const auto smooth = [&]
+                struct SmoothCallable
                 {
-                    for (int iteration = 0; iteration < 2; ++iteration)
-                        for (int parity = 0; parity < 2; ++parity)
-                        {
-                            p.Integer(3, parity);
-                            Dispatch(Smooth, bindings, p, count);
-                        }
+                    DX11AirSolver* capturedOwner;
+                    Constants& p;
+                    const Bindings& bindings;
+                    const int& count;
+
+                    void operator()() const
+                    {
+                        for (int iteration = 0; iteration < 2; ++iteration)
+                            for (int parity = 0; parity < 2; ++parity)
+                            {
+                                p.Integer(3, parity);
+                                capturedOwner->Dispatch(Smooth, bindings, p, count);
+                            }
+                    }
                 };
+                const SmoothCallable smooth{this, p, bindings, count};
                 smooth();
                 Dispatch(Residual, bindings, p, count);
-                auto &coarse = Levels[index + 1];
+                Riemann2D::Level &coarse = Levels[index + 1];
                 const int coarseCount = coarse.Width * coarse.Height;
                 p.Integer(20, coarse.Width);
                 p.Integer(21, coarse.Height);
@@ -114,7 +124,7 @@ namespace Riemann2D
                 ReserveDX11Buffer(*Queue, V, nv * sizeof(float));
                 ReserveDX11Buffer(*Queue, UScratch, nu * sizeof(float));
                 ReserveDX11Buffer(*Queue, VScratch, nv * sizeof(float));
-                for (auto *buffer : {&Density, &Forward, &DensityScratch, &Curl})
+                for (std::shared_ptr<Riemann2D::DX11Compute::Buffer> *buffer : {&Density, &Forward, &DensityScratch, &Curl})
                     ReserveDX11Buffer(*Queue, *buffer, n * sizeof(float));
                 ReserveDX11Buffer(*Queue, Centers, 2 * n * sizeof(float));
                 ReserveDX11Buffer(*Queue, Force, 2 * n * sizeof(float));
@@ -137,7 +147,7 @@ namespace Riemann2D
                     const float inverseX = width / extent.X, inverseY = height / extent.Y;
                     level.WeightX = inverseX * inverseX;
                     level.WeightY = inverseY * inverseY;
-                    for (auto *buffer :
+                    for (std::shared_ptr<Riemann2D::DX11Compute::Buffer> *buffer :
                          {&level.Pressure, &level.RHS, &level.Residual, &level.InverseDiagonal, &level.Solid})
                         ReserveDX11Buffer(*Queue, *buffer, count * sizeof(float));
                     ReserveDX11Buffer(*Queue, level.PartialSums, ((count + 255) / 256) * sizeof(float));
@@ -175,7 +185,7 @@ namespace Riemann2D
                                                  "ApplyPressure",   "ForwardDensity", "CorrectDensity", "CoarsenMask",
                                                  "MaskDiagonal",    "EnforceSolid",   "DisplaceDensity"};
                         for (int i = 0; i < KernelCount; ++i)
-                            Programs[i] = Queue->CreateProgram(AirShaders, entries[i]);
+                            Programs[i] = Queue->CreateProgram(AirShaders.c_str(), entries[i]);
                     }
                     if (Width != width || Height != height || CellSize.X != cellSize.X || CellSize.Y != cellSize.Y)
                         Resize(width, height, cellSize);
@@ -220,7 +230,7 @@ namespace Riemann2D
                     {
                         for (std::size_t l = 0; l < Levels.size(); ++l)
                         {
-                            auto &level = Levels[l];
+                            Riemann2D::Level &level = Levels[l];
                             Constants lp;
                             lp.Integer(16, level.Width);
                             lp.Integer(17, level.Height);

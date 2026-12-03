@@ -58,7 +58,8 @@ namespace Riemann2D
                     }
                 }
             }
-            if (samples.empty()) samples.push_back(Vector2::Zero());
+            if (samples.empty())
+                samples.push_back(Vector2::Zero());
         }
     }
 
@@ -86,13 +87,13 @@ namespace Riemann2D
         float shapeArea = 0.0f;
         if (body.GetShape().GetType() == ShapeType2::Box)
         {
-            const auto& box = static_cast<const Box2&>(body.GetShape());
+            const Riemann2D::Box2& box = static_cast<const Box2&>(body.GetShape());
             BuildBoxSamples(box, Settings.SamplesPerAxis, localSamples);
             shapeArea = 4.0f * box.GetHalfExtent().X * box.GetHalfExtent().Y;
         }
         else if (body.GetShape().GetType() == ShapeType2::Sphere2)
         {
-            const auto& sphere = static_cast<const Sphere2&>(body.GetShape());
+            const Riemann2D::Sphere2& sphere = static_cast<const Sphere2&>(body.GetShape());
             BuildSphereSamples(sphere, Settings.SamplesPerAxis, localSamples);
             shapeArea = Pi * sphere.GetRadius() * sphere.GetRadius();
         }
@@ -114,7 +115,8 @@ namespace Riemann2D
         {
             const Vector2 position = body.GetTransform().TransformPoint(localPosition);
             const float occupancy = Fluid->SampleOccupancy(position);
-            if (occupancy <= Epsilon) continue;
+            if (occupancy <= Epsilon)
+                continue;
 
             const float displacedArea = sampleArea * occupancy;
             const float displacedMass = fluidSettings.RestDensity * displacedArea;
@@ -126,7 +128,8 @@ namespace Riemann2D
             const Vector2 dragForce = Settings.LinearDragCoefficient * displacedMass *
                                       relativeVelocity;
             const Vector2 sampleForce = buoyancyForce + dragForce;
-            if (!IsFinite(sampleForce)) return false;
+            if (!IsFinite(sampleForce))
+                return false;
 
             result.Force += sampleForce;
             result.Torque += radius.Cross(sampleForce);
@@ -151,7 +154,8 @@ namespace Riemann2D
             clampScale = std::min(clampScale,
                 Settings.MaximumAngularAcceleration / angularAcceleration);
         }
-        if (!std::isfinite(clampScale)) return false;
+        if (!std::isfinite(clampScale))
+            return false;
 
         result.ClampScale = clampScale;
         result.Force *= clampScale;
@@ -164,7 +168,8 @@ namespace Riemann2D
     bool FluidRigidCoupling2D::ApplyForce(RigidBody2D& body)
     {
         FluidRigidCouplingResult2D result;
-        if (!Evaluate(body, result)) return false;
+        if (!Evaluate(body, result))
+            return false;
         body.ApplyForce(result.Force);
         body.ApplyTorque(result.Torque);
         return true;

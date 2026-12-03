@@ -19,7 +19,8 @@ R2_TEST("Ragdoll builds articulated parts and remains finite while falling")
     Ragdoll2D ragdoll;
     R2_REQUIRE(ragdoll.Build(world, {0.0f, 5.0f}, 0.8f));
     R2_REQUIRE(ragdoll.GetParts().size() == 10);
-    for (int step = 0; step < 180; ++step) world.Step(1.0f / 120.0f);
+    for (int step = 0; step < 180; ++step)
+        world.Step(1.0f / 120.0f);
     for (const RagdollPart2D& part : ragdoll.GetParts())
     {
         const Transform2& pose = part.Body->GetTransform();

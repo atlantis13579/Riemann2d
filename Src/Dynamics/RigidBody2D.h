@@ -49,7 +49,8 @@ namespace Riemann2D
         void ApplyForce(const Vector2& force) { Force += force; }
         void ApplyForceAtPoint(const Vector2& force, const Vector2& worldPoint)
         {
-            if (Type != BodyType2D::Dynamic) return;
+            if (Type != BodyType2D::Dynamic)
+                return;
             Force += force;
             Torque += (worldPoint - Pose.Position).Cross(force);
         }
@@ -57,7 +58,8 @@ namespace Riemann2D
         void ApplyImpulse(const Vector2& impulse, const Vector2& worldPoint);
         void ApplyAngularImpulse(float impulse)
         {
-            if (Type == BodyType2D::Dynamic) AngularVelocity += impulse * InverseInertia;
+            if (Type == BodyType2D::Dynamic)
+                AngularVelocity += impulse * InverseInertia;
         }
 
     private:

@@ -21,15 +21,19 @@ namespace Riemann2D
 
         Vector2 LinearJacobian(const ConstraintRow& row, const RigidBody2D* body)
         {
-            if (body == row.Contact->BodyA) return -row.Contact->Normal;
-            if (body == row.Contact->BodyB) return row.Contact->Normal;
+            if (body == row.Contact->BodyA)
+                return -row.Contact->Normal;
+            if (body == row.Contact->BodyB)
+                return row.Contact->Normal;
             return Vector2::Zero();
         }
 
         float AngularJacobian(const ConstraintRow& row, const RigidBody2D* body)
         {
-            if (body == row.Contact->BodyA) return -row.RadiusA.Cross(row.Contact->Normal);
-            if (body == row.Contact->BodyB) return row.RadiusB.Cross(row.Contact->Normal);
+            if (body == row.Contact->BodyA)
+                return -row.RadiusA.Cross(row.Contact->Normal);
+            if (body == row.Contact->BodyB)
+                return row.RadiusB.Cross(row.Contact->Normal);
             return 0.0f;
         }
 
@@ -141,7 +145,8 @@ namespace Riemann2D
                 std::vector<int> activeIndices;
                 for (int index = 0; index < size; ++index)
                 {
-                    if (active[static_cast<std::size_t>(index)]) activeIndices.push_back(index);
+                    if (active[static_cast<std::size_t>(index)])
+                        activeIndices.push_back(index);
                 }
                 if (activeIndices.empty())
                 {

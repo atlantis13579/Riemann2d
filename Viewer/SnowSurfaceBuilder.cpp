@@ -12,7 +12,7 @@ namespace Riemann2D::Viewer
         const SnowSettings2D& settings = simulation.GetSettings();
         const Vector2 minimum = settings.BoundsMinimum, maximum = settings.BoundsMaximum;
         const Vector2 extent = maximum - minimum;
-        auto field = std::make_shared<Render::ScalarField>();
+        std::shared_ptr<Riemann2D::Render::ScalarField> field = std::make_shared<Render::ScalarField>();
         const float spacing = settings.CellSize * (quality == ContinuumQuality::Realtime ? 0.4f : 0.25f);
         field->Width = std::clamp(static_cast<int>(std::ceil(extent.X / spacing)), 2, 1024);
         field->Height = std::clamp(static_cast<int>(std::ceil(extent.Y / spacing)), 2, 1024);

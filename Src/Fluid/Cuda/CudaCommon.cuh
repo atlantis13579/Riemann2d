@@ -10,7 +10,8 @@ namespace Riemann2D::Cuda
 {
     inline void Check(cudaError_t status)
     {
-        if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
+        if (status != cudaSuccess)
+            throw std::runtime_error(cudaGetErrorString(status));
     }
 
     template<class T>
@@ -27,13 +28,19 @@ namespace Riemann2D::Cuda
         {
             std::swap(Data, other.Data); std::swap(Capacity, other.Capacity); return *this;
         }
-        ~Buffer() { if (Data) cudaFree(Data); }
+        ~Buffer()
+        {
+            if (Data)
+                cudaFree(Data);
+        }
         void Reserve(std::size_t count)
         {
-            if (count <= Capacity) return;
+            if (count <= Capacity)
+                return;
             T* replacement = nullptr;
             Check(cudaMalloc(reinterpret_cast<void**>(&replacement), count * sizeof(T)));
-            if (Data) cudaFree(Data);
+            if (Data)
+                cudaFree(Data);
             Data = replacement; Capacity = count;
         }
     };
@@ -41,10 +48,15 @@ namespace Riemann2D::Cuda
     struct Stream
     {
         cudaStream_t Handle = nullptr;
-        ~Stream() { if (Handle) cudaStreamDestroy(Handle); }
+        ~Stream()
+        {
+            if (Handle)
+                cudaStreamDestroy(Handle);
+        }
         void Initialize()
         {
-            if (!Handle) Check(cudaStreamCreateWithFlags(&Handle, cudaStreamNonBlocking));
+            if (!Handle)
+                Check(cudaStreamCreateWithFlags(&Handle, cudaStreamNonBlocking));
         }
     };
 

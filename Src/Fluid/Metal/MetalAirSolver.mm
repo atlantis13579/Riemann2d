@@ -1,3 +1,4 @@
+#include <functional>
 #if defined(RIEMANN2D_HAS_METAL)
 #include "Fluid/GpuFluidSolvers.h"
 #include "Compute/MetalCompute.h"
@@ -63,7 +64,7 @@ namespace Riemann2D
             }
             void Cycle(std::size_t index)
             {
-                auto &level = Levels[index];
+                Level &level = Levels[index];
                 const int count = level.Width * level.Height;
                 Constants p;
                 p.Integer(16, level.Width);
@@ -76,7 +77,7 @@ namespace Riemann2D
                     Dispatch(SmoothCoarsest, bindings, p, 256);
                     return;
                 }
-                const auto smooth = [&]
+                const std::function<void()> smooth = [&]
                 {
                     for (int iteration = 0; iteration < 2; ++iteration)
                         for (int parity = 0; parity < 2; ++parity)
@@ -87,7 +88,7 @@ namespace Riemann2D
                 };
                 smooth();
                 Dispatch(Residual, bindings, p, count);
-                auto &coarse = Levels[index + 1];
+                Level &coarse = Levels[index + 1];
                 const int coarseCount = coarse.Width * coarse.Height;
                 p.Integer(20, coarse.Width);
                 p.Integer(21, coarse.Height);
@@ -114,7 +115,7 @@ namespace Riemann2D
                 ReserveMetalBuffer(*Queue, V, nv * sizeof(float));
                 ReserveMetalBuffer(*Queue, UScratch, nu * sizeof(float));
                 ReserveMetalBuffer(*Queue, VScratch, nv * sizeof(float));
-                for (auto *buffer : {&Density, &Forward, &DensityScratch, &Curl})
+                for (SharedBuffer *buffer : {&Density, &Forward, &DensityScratch, &Curl})
                     ReserveMetalBuffer(*Queue, *buffer, n * sizeof(float));
                 ReserveMetalBuffer(*Queue, Centers, 2 * n * sizeof(float));
                 ReserveMetalBuffer(*Queue, Force, 2 * n * sizeof(float));
@@ -137,7 +138,7 @@ namespace Riemann2D
                     const float inverseX = width / extent.X, inverseY = height / extent.Y;
                     level.WeightX = inverseX * inverseX;
                     level.WeightY = inverseY * inverseY;
-                    for (auto *buffer :
+                    for (SharedBuffer *buffer :
                          {&level.Pressure, &level.RHS, &level.Residual, &level.InverseDiagonal, &level.Solid})
                         ReserveMetalBuffer(*Queue, *buffer, count * sizeof(float));
                     ReserveMetalBuffer(*Queue, level.PartialSums, ((count + 255) / 256) * sizeof(float));
@@ -220,7 +221,7 @@ namespace Riemann2D
                     {
                         for (std::size_t l = 0; l < Levels.size(); ++l)
                         {
-                            auto &level = Levels[l];
+                            Level &level = Levels[l];
                             Constants lp;
                             lp.Integer(16, level.Width);
                             lp.Integer(17, level.Height);

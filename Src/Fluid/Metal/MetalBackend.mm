@@ -10,7 +10,7 @@ namespace Riemann2D
             ComputeShaderBackendInfo Result;
             try
             {
-                const auto& Native = MetalCompute::QueryBackendInfo();
+                const MetalCompute::BackendInfo& Native = MetalCompute::QueryBackendInfo();
                 Result.Available = Native.Available;
                 Result.API = Native.API;
                 Result.DeviceName = Native.DeviceName;

@@ -27,7 +27,7 @@ namespace Riemann2D::Viewer
                   {"ROPE XPBD"}, {"FLUID GRAVITY"}, {"AIR NO GRAVITY"},
                   {"DESTRUCTION"}, {"RAGDOLL"}, {"SNOW"}};
         ProbeGpuOperators();
-        for (auto backend : {FluidComputeBackend::CUDA, FluidComputeBackend::Metal, FluidComputeBackend::ComputeShader})
+        for (Riemann2D::FluidComputeBackend backend : {FluidComputeBackend::CUDA, FluidComputeBackend::Metal, FluidComputeBackend::ComputeShader})
         {
             if (PreferredFluidBackend == FluidComputeBackend::CPU && GetOperatorAvailability(GpuOperator::Liquid, backend).Available)
                 PreferredFluidBackend = backend;
@@ -70,14 +70,16 @@ namespace Riemann2D::Viewer
 
     void Viewer::Tick(float deltaTime, const Render::InterfaceInput& input)
     {
-        if (!Paused) UpdateSimulation(deltaTime, input);
+        if (!Paused)
+            UpdateSimulation(deltaTime, input);
         std::shared_ptr<Render::FramePacket> frame = BuildFrame(input);
         LastSubmittedFrame = frame->FrameId;
         frame->CapturePath = std::move(NextCapturePath);
         NextCapturePath.clear();
         const bool capturing = !frame->CapturePath.empty();
         Renderer.Submit(std::move(frame));
-        if (capturing) Renderer.WaitIdle(LastSubmittedFrame);
+        if (capturing)
+            Renderer.WaitIdle(LastSubmittedFrame);
     }
 
     void Viewer::UpdateSimulation(float deltaTime, const Render::InterfaceInput& input)
@@ -87,7 +89,8 @@ namespace Riemann2D::Viewer
         HandleFluidInteraction(input);
         ConfineFluidBodiesToTank();
         World.SetGravity({0.0f, gravity});
-        if (Fluid) Fluid->GetSettings().Gravity = {0.0f, gravity};
+        if (Fluid)
+            Fluid->GetSettings().Gravity = {0.0f, gravity};
         World.SetContactSolver(SelectedSolver == 0 ? ContactSolverType2D::SequentialImpulse
                                                    : ContactSolverType2D::LCP,
                                SelectedBackend == 0 ? SolverBackend2D::ScalarCPU
@@ -103,14 +106,15 @@ namespace Riemann2D::Viewer
                 DominoTimeAccumulator -= step;
             }
         }
-        else if (!Air) World.Step(deltaTime);
+        else if (!Air)
+            World.Step(deltaTime);
         ConfineFluidBodiesToTank();
         if (Rope)
         {
             Rope->GetSettings().Gravity = {0.0f, gravity};
             Rope->Step(deltaTime);
         }
-        const auto simulationStart = std::chrono::steady_clock::now();
+        const std::chrono::steady_clock::time_point simulationStart = std::chrono::steady_clock::now();
         if (Fluid)
         {
             Fluid->Step(deltaTime);
@@ -131,7 +135,8 @@ namespace Riemann2D::Viewer
         if (Snow)
         {
             Snow->GetSettings().Gravity = {0, gravity};
-            if (input.MouseX > GetPanelWidth()) Snow->SetCapsuleTarget(ScreenToWorld(input).X);
+            if (input.MouseX > GetPanelWidth())
+                Snow->SetCapsuleTarget(ScreenToWorld(input).X);
             Snow->Step(deltaTime);
         }
         if (Fluid || Air || Snow)
@@ -152,7 +157,7 @@ namespace Riemann2D::Viewer
 
     std::shared_ptr<Render::FramePacket> Viewer::BuildFrame(const Render::InterfaceInput& input)
     {
-        auto frame = std::make_shared<Render::FramePacket>();
+        std::shared_ptr<Riemann2D::Render::FramePacket> frame = std::make_shared<Render::FramePacket>();
         frame->FrameId = NextFrameId++;
         frame->ViewportWidth = Width;
         frame->ViewportHeight = Height;
@@ -163,7 +168,8 @@ namespace Riemann2D::Viewer
 
         Interface.Begin(Width, Height, frame->PanelWidth, input, DisplayScale);
         Interface.Label("RIEMANN 2D", {0.35f, 0.75f, 1.0f, 1.0f});
-        if (Interface.Button("SCENE: " + Scenes[SelectedScene].Name)) SceneListExpanded = !SceneListExpanded;
+        if (Interface.Button("SCENE: " + Scenes[SelectedScene].Name))
+            SceneListExpanded = !SceneListExpanded;
         for (std::size_t index = 0; SceneListExpanded && index < Scenes.size(); ++index)
         {
             if (Interface.Button(Scenes[index].Name, SelectedScene == static_cast<int>(index)))
@@ -174,11 +180,13 @@ namespace Riemann2D::Viewer
             }
         }
         Interface.Separator();
-        if (Interface.Button("RESTART")) RebuildPhysicsScene();
+        if (Interface.Button("RESTART"))
+            RebuildPhysicsScene();
         if (Interface.Button(Paused ? "RESUME" : "PAUSE"))
         {
             Paused = !Paused;
-            if (Paused) CancelFluidInteraction();
+            if (Paused)
+                CancelFluidInteraction();
         }
         Interface.Separator();
         if (SelectedScene == DominoChainScene)
@@ -203,7 +211,8 @@ namespace Riemann2D::Viewer
                 ShowAirVelocity = !ShowAirVelocity;
             Interface.Label("LMB: INJECT SMOKE", {0.65f, 0.78f, 0.92f, 1.0f});
         }
-        if (Snow) BuildSnowUI();
+        if (Snow)
+            BuildSnowUI();
         else if (Fluid || Air)
         {
             BuildSimulationBackendUI();
@@ -218,11 +227,15 @@ namespace Riemann2D::Viewer
         else
         {
             Interface.Label("SOLVER");
-            if (Interface.Button("SEQUENTIAL", SelectedSolver == 0)) SelectedSolver = 0;
-            if (Interface.Button("LCP", SelectedSolver == 1)) SelectedSolver = 1;
+            if (Interface.Button("SEQUENTIAL", SelectedSolver == 0))
+                SelectedSolver = 0;
+            if (Interface.Button("LCP", SelectedSolver == 1))
+                SelectedSolver = 1;
             Interface.Label("BACKEND");
-            if (Interface.Button("SCALAR CPU", SelectedBackend == 0)) SelectedBackend = 0;
-            if (Interface.Button("SIMD CPU", SelectedBackend == 1, IsSolverBackendAvailable(SolverBackend2D::SIMDCPU))) SelectedBackend = 1;
+            if (Interface.Button("SCALAR CPU", SelectedBackend == 0))
+                SelectedBackend = 0;
+            if (Interface.Button("SIMD CPU", SelectedBackend == 1, IsSolverBackendAvailable(SolverBackend2D::SIMDCPU)))
+                SelectedBackend = 1;
         }
         Interface.Label("DX11 METAL RHI", {0.48f, 0.55f, 0.68f, 1.0f});
 
@@ -238,7 +251,8 @@ namespace Riemann2D::Viewer
         {
             FluidSurfaceDraw surface = BuildFluidSurfaceDraw(*Fluid);
             frame->WorldDraws.push_back(std::move(surface.Fill));
-            if (!surface.Outline.Vertices.empty()) frame->WorldDraws.push_back(std::move(surface.Outline));
+            if (!surface.Outline.Vertices.empty())
+                frame->WorldDraws.push_back(std::move(surface.Outline));
         }
         else if (Fluid)
         {
@@ -253,8 +267,10 @@ namespace Riemann2D::Viewer
             }
             frame->WorldDraws.push_back(std::move(particles));
         }
-        if (Air) frame->WorldDraws.push_back(BuildSmokeDraw(*Air));
-        if (Snow) frame->WorldDraws.push_back(BuildSnowSurfaceDraw(*Snow, SnowQuality));
+        if (Air)
+            frame->WorldDraws.push_back(BuildSmokeDraw(*Air));
+        if (Snow)
+            frame->WorldDraws.push_back(BuildSnowSurfaceDraw(*Snow, SnowQuality));
         frame->WorldDraws.push_back(BuildWorldDraw());
         frame->UserInterfaceDraws.push_back(Interface.End());
         return frame;
@@ -294,7 +310,8 @@ namespace Riemann2D::Viewer
         if (Interface.Button(methods[static_cast<int>(settings.Transfer)]))
             settings.Transfer = static_cast<MpmTransfer2D>((static_cast<int>(settings.Transfer)+1)%3);
         Interface.Slider("VISCOSITY", settings.Material.Viscosity, 0, 15);
-        if (Interface.Button("CPU", Snow->GetBackend() == ContinuumBackend::CPU)) Snow->SetBackend(ContinuumBackend::CPU);
+        if (Interface.Button("CPU", Snow->GetBackend() == ContinuumBackend::CPU))
+            Snow->SetBackend(ContinuumBackend::CPU);
         if (Interface.Button("SIMD", Snow->GetBackend() == ContinuumBackend::SIMD, SnowSimulation2D::IsSimdAvailable()))
             Snow->SetBackend(ContinuumBackend::SIMD);
         const ContinuumBackend backends[] = {ContinuumBackend::CUDA, ContinuumBackend::ComputeShader, ContinuumBackend::Metal};
@@ -311,9 +328,11 @@ namespace Riemann2D::Viewer
         Interface.Label(text);
         std::snprintf(text, sizeof(text), "SOLVE: %.2F MS", SimulationMilliseconds);
         Interface.Label(text);
-        if (Snow->GetStatistics().TimeLimited) Interface.Label("TIME BUDGET ACTIVE", {1,0.65f,0.3f,1});
+        if (Snow->GetStatistics().TimeLimited)
+            Interface.Label("TIME BUDGET ACTIVE", {1, 0.65f, 0.3f, 1});
         const std::string& error = Snow->GetBackendError();
-        if (!error.empty()) Interface.Label(error, {1,0.5f,0.25f,1});
+        if (!error.empty())
+            Interface.Label(error, {1, 0.5f, 0.25f, 1});
     }
 
     FluidComputeBackend Viewer::GetSimulationBackend() const
@@ -324,27 +343,37 @@ namespace Riemann2D::Viewer
     void Viewer::BuildSimulationBackendUI()
     {
         Interface.Label(Fluid ? "LIQUID SOLVER BACKEND" : "SMOKE SOLVER BACKEND");
-        const auto select = [&](FluidComputeBackend backend) {
-            const bool selected = Fluid ? Fluid->SetBackend(backend) : Air->SetBackend(backend);
-            if (selected)
+        struct SelectCallable
+        {
+            Viewer* capturedOwner;
+
+            void operator()(FluidComputeBackend backend) const
             {
-                (Fluid ? PreferredFluidBackend : PreferredAirBackend) = backend;
-                SimulationMilliseconds = 0.0f;
+                const bool selected = capturedOwner->Fluid ? capturedOwner->Fluid->SetBackend(backend) : capturedOwner->Air->SetBackend(backend);
+                if (selected)
+                {
+                    (capturedOwner->Fluid ? capturedOwner->PreferredFluidBackend : capturedOwner->PreferredAirBackend) = backend;
+                    capturedOwner->SimulationMilliseconds = 0.0f;
+                }
             }
         };
-        if (Interface.Button("CPU", GetSimulationBackend() == FluidComputeBackend::CPU)) select(FluidComputeBackend::CPU);
+        const SelectCallable select{this};
+        if (Interface.Button("CPU", GetSimulationBackend() == FluidComputeBackend::CPU))
+            select(FluidComputeBackend::CPU);
         const FluidComputeBackend backends[] = {FluidComputeBackend::CUDA, FluidComputeBackend::ComputeShader, FluidComputeBackend::Metal};
         const char* labels[] = {"CUDA", "DIRECTCOMPUTE", "METAL"};
         for (int i=0;i<3;++i)
         {
             const bool available = GetOperatorAvailability(Fluid ? GpuOperator::Liquid : GpuOperator::Air, backends[i]).Available;
-            if (Interface.Button(std::string(labels[i]) + (available ? "" : ": UNAVAILABLE"), GetSimulationBackend() == backends[i], available)) select(backends[i]);
+            if (Interface.Button(std::string(labels[i]) + (available ? "" : ": UNAVAILABLE"), GetSimulationBackend() == backends[i], available))
+                select(backends[i]);
         }
         std::string device = GetSimulationBackend() == FluidComputeBackend::ComputeShader ? GetComputeShaderBackendInfo().DeviceName
             : GetSimulationBackend() == FluidComputeBackend::CUDA ? GetCudaBackendInfo().DeviceName
             : GetSimulationBackend() == FluidComputeBackend::Metal ? GetMetalBackendInfo().DeviceName : "CPU ACTIVE";
         for (const std::string prefix : {std::string("NVIDIA "), std::string("GeForce ")})
-            if (device.compare(0, prefix.size(), prefix) == 0) device.erase(0, prefix.size());
+            if (device.compare(0, prefix.size(), prefix) == 0)
+                device.erase(0, prefix.size());
         const std::string& error = Fluid ? Fluid->GetBackendError() : Air->GetBackendError();
         if (!error.empty())
         {
@@ -388,7 +417,8 @@ namespace Riemann2D::Viewer
                         piece.Body == body.get();
                 }
             }
-            if (renderedAsDestructionPiece) continue;
+            if (renderedAsDestructionPiece)
+                continue;
 
             const Render::Color color = body->GetType() == BodyType2D::Static
                 ? (SelectedScene == AirScene
@@ -401,30 +431,30 @@ namespace Riemann2D::Viewer
                     : Render::Color{0.18f, 0.62f, 0.9f, 1.0f};
             if (body->GetShape().GetType() == ShapeType2::Box)
             {
-                const auto& box = static_cast<const Box2&>(body->GetShape());
+                const Riemann2D::Box2& box = static_cast<const Box2&>(body->GetShape());
                 AddSolidBox(solid, body->GetTransform().Position, box.GetHalfExtent(),
                             body->GetTransform().Angle, color);
             }
             else if (body->GetShape().GetType() == ShapeType2::Sphere2)
             {
-                const auto& sphere = static_cast<const Sphere2&>(body->GetShape());
+                const Riemann2D::Sphere2& sphere = static_cast<const Sphere2&>(body->GetShape());
                 AddSolidCircle(solid, body->GetTransform().Position, sphere.GetRadius(), color);
             }
             else if (body->GetShape().GetType() == ShapeType2::Capsule2)
             {
-                const auto& capsule = static_cast<const Capsule2&>(body->GetShape());
+                const Riemann2D::Capsule2& capsule = static_cast<const Capsule2&>(body->GetShape());
                 AddSolidCapsule(solid, body->GetTransform().Position, capsule.GetHalfLength(),
                                 capsule.GetRadius(), body->GetTransform().Angle, color);
             }
             else if (body->GetShape().GetType() == ShapeType2::Convex2)
             {
-                const auto& convex = static_cast<const Convex2&>(body->GetShape());
+                const Riemann2D::Convex2& convex = static_cast<const Convex2&>(body->GetShape());
                 AddSolidPolygon(solid, convex.GetVertices(), body->GetTransform().Position,
                                 body->GetTransform().Angle, color);
             }
             else if (body->GetShape().GetType() == ShapeType2::TriangleMesh2)
             {
-                const auto& mesh = static_cast<const TriangleMesh2&>(body->GetShape());
+                const Riemann2D::TriangleMesh2& mesh = static_cast<const TriangleMesh2&>(body->GetShape());
                 for (std::size_t triangleIndex = 0;
                      triangleIndex < mesh.GetTriangleCount(); ++triangleIndex)
                 {
@@ -528,7 +558,8 @@ namespace Riemann2D::Viewer
             {
                 const float radius =
                     static_cast<const Sphere2&>((*body)->GetShape()).GetRadius();
-                if (localPosition.SquareLength() <= radius * radius) return *body;
+                if (localPosition.SquareLength() <= radius * radius)
+                    return *body;
             }
         }
         return nullptr;
@@ -560,7 +591,7 @@ namespace Riemann2D::Viewer
                 description.Frequency = 4.0f;
                 description.Damping = 0.9f;
                 description.MaxForce = 600.0f;
-                auto constraint = std::make_unique<MouseConstraint2D>(description);
+                std::unique_ptr<Riemann2D::MouseConstraint2D> constraint = std::make_unique<MouseConstraint2D>(description);
                 ActiveMouseConstraint = constraint.get();
                 World.AddConstraint(std::move(constraint));
             }
@@ -621,7 +652,8 @@ namespace Riemann2D::Viewer
 
     void Viewer::ConfineFluidBodiesToTank()
     {
-        if (Fluid == nullptr) return;
+        if (Fluid == nullptr)
+            return;
         const FluidSettings2D& settings = Fluid->GetSettings();
         for (RigidBody2D* body : FluidBodies)
         {
@@ -642,7 +674,8 @@ namespace Riemann2D::Viewer
             const Vector2 originalPosition = localPosition;
             localPosition.X = Clamp(localPosition.X, minimum.X, maximum.X);
             localPosition.Y = Clamp(localPosition.Y, minimum.Y, maximum.Y);
-            if ((localPosition - originalPosition).SquareLength() <= Epsilon) continue;
+            if ((localPosition - originalPosition).SquareLength() <= Epsilon)
+                continue;
 
             Vector2 localVelocity =
                 FluidTankTransform.InverseTransformVector(body->GetLinearVelocity());
@@ -685,11 +718,12 @@ namespace Riemann2D::Viewer
             Snow = std::make_unique<SnowSimulation2D>();
             Snow->Reset(SnowQuality);
             Snow->SetBackend(SnowSimulation2D::IsSimdAvailable() ? ContinuumBackend::SIMD : ContinuumBackend::CPU);
-            for (auto backend : {ContinuumBackend::CUDA, ContinuumBackend::Metal, ContinuumBackend::ComputeShader})
+            for (Riemann2D::ContinuumBackend backend : {ContinuumBackend::CUDA, ContinuumBackend::Metal, ContinuumBackend::ComputeShader})
             {
-                const auto probeBackend = backend == ContinuumBackend::CUDA ? FluidComputeBackend::CUDA
+                const Riemann2D::FluidComputeBackend probeBackend = backend == ContinuumBackend::CUDA ? FluidComputeBackend::CUDA
                     : backend == ContinuumBackend::Metal ? FluidComputeBackend::Metal : FluidComputeBackend::ComputeShader;
-                if (GetOperatorAvailability(GpuOperator::Snow, probeBackend).Available && Snow->SetBackend(backend)) break;
+                if (GetOperatorAvailability(GpuOperator::Snow, probeBackend).Available && Snow->SetBackend(backend))
+                    break;
             }
             SimulationMilliseconds = 0;
             return;

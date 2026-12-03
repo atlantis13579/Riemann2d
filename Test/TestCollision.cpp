@@ -84,10 +84,10 @@ namespace
 
 R2_TEST("All ten convex primitive collision pairs are dispatched symmetrically")
 {
-    const auto box = std::make_shared<Box2>(Vector2{1.0f, 1.0f});
-    const auto sphere = std::make_shared<Sphere2>(0.75f);
-    const auto capsule = std::make_shared<Capsule2>(0.75f, 0.5f);
-    const auto convex = std::make_shared<Convex2>(
+    const std::shared_ptr<Riemann2D::Box2> box = std::make_shared<Box2>(Vector2{1.0f, 1.0f});
+    const std::shared_ptr<Riemann2D::Sphere2> sphere = std::make_shared<Sphere2>(0.75f);
+    const std::shared_ptr<Riemann2D::Capsule2> capsule = std::make_shared<Capsule2>(0.75f, 0.5f);
+    const std::shared_ptr<Riemann2D::Convex2> convex = std::make_shared<Convex2>(
         std::vector<Vector2>{{-0.75f, -0.75f}, {0.75f, -0.75f},
                              {0.75f, 0.75f}, {-0.75f, 0.75f}});
 
@@ -115,10 +115,10 @@ R2_TEST("All four primitive to triangle mesh pairs report child triangle identit
 
 R2_TEST("Triangle mesh to triangle mesh collision reports both child indices")
 {
-    const auto meshA = std::make_shared<TriangleMesh2>(
+    const std::shared_ptr<Riemann2D::TriangleMesh2> meshA = std::make_shared<TriangleMesh2>(
         std::vector<Vector2>{{-2.0f, -2.0f}, {1.0f, -2.0f}, {1.0f, 2.0f}},
         std::vector<std::uint32_t>{0, 1, 2});
-    const auto meshB = std::make_shared<TriangleMesh2>(
+    const std::shared_ptr<Riemann2D::TriangleMesh2> meshB = std::make_shared<TriangleMesh2>(
         std::vector<Vector2>{{-1.0f, -2.0f}, {2.0f, -2.0f}, {-1.0f, 2.0f}},
         std::vector<std::uint32_t>{0, 1, 2});
     std::unique_ptr<RigidBody2D> bodyA = MakeStaticBody(meshA, Vector2::Zero());
@@ -201,7 +201,7 @@ R2_TEST("Sweep and prune pairs match brute force AABB overlap")
 
 R2_TEST("Narrow phase filters broad phase false positives")
 {
-    const auto shape = std::make_shared<Box2>(Vector2{1.0f, 0.2f});
+    const std::shared_ptr<Riemann2D::Box2> shape = std::make_shared<Box2>(Vector2{1.0f, 0.2f});
     std::vector<std::unique_ptr<RigidBody2D>> bodies;
     RigidBodyDesc2D description;
     description.Type = BodyType2D::Static;
@@ -256,7 +256,8 @@ R2_TEST("Static tree queries match brute force results")
         std::vector<std::uint32_t> expected;
         for (const StaticAABBTree2::Item& item : items)
         {
-            if (item.Bounds.Overlaps(query)) expected.push_back(item.Payload);
+            if (item.Bounds.Overlaps(query))
+                expected.push_back(item.Payload);
         }
         std::vector<std::uint32_t> actual;
         tree.Query(query, actual);

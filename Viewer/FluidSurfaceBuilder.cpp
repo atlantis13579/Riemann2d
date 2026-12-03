@@ -27,11 +27,13 @@ namespace Riemann2D::Viewer
         FluidSurfaceDraw result;
         result.Fill.DebugName = "Water density surface";
         result.Outline.DebugName = "Water contour is shaded in the field material";
-        if (fluid.GetParticles().empty()) return result;
-        const auto& settings = fluid.GetSettings();
+        if (fluid.GetParticles().empty())
+            return result;
+        const Riemann2D::FluidSettings2D& settings = fluid.GetSettings();
         const Vector2 extent = settings.BoundsMaximum - settings.BoundsMinimum;
-        if (extent.X <= 0.0f || extent.Y <= 0.0f) return result;
-        auto field = std::make_shared<Render::ScalarField>();
+        if (extent.X <= 0.0f || extent.Y <= 0.0f)
+            return result;
+        std::shared_ptr<Riemann2D::Render::ScalarField> field = std::make_shared<Render::ScalarField>();
         // Fixed container-local texels avoid camera jitter and clip splats to rotated walls.
         const float spacing = std::max(0.025f, fluid.GetParticleSpacing() * 0.25f);
         field->Width = std::clamp(static_cast<int>(std::ceil(extent.X / spacing)), 2, 1024);
@@ -42,7 +44,7 @@ namespace Riemann2D::Viewer
         const Vector2 cell{extent.X / field->Width, extent.Y / field->Height};
         const float radius = std::max(2.0f * settings.ParticleRadius, 1.8f * fluid.GetParticleSpacing());
         const float inverseRadiusSquared = 1.0f / (radius * radius);
-        for (const auto& particle : fluid.GetParticles())
+        for (const Riemann2D::FluidParticle2D& particle : fluid.GetParticles())
         {
             const Vector2 position = settings.ContainerTransform.InverseTransformPoint(particle.Position) - settings.BoundsMinimum;
             const int x0 = std::max(0, static_cast<int>(std::floor((position.X - radius) / cell.X)));
@@ -66,8 +68,9 @@ namespace Riemann2D::Viewer
     {
         Render::DrawPacket draw;
         draw.DebugName = "Filtered smoke density";
-        if (air.GetWidth() == 0) return draw;
-        auto field = std::make_shared<Render::ScalarField>();
+        if (air.GetWidth() == 0)
+            return draw;
+        std::shared_ptr<Riemann2D::Render::ScalarField> field = std::make_shared<Render::ScalarField>();
         field->Width = air.GetWidth(); field->Height = air.GetHeight();
         field->Material = Render::FieldMaterial::Smoke;
         field->Values = air.GetDensityField();

@@ -56,7 +56,8 @@ namespace Riemann2D::Continuum
         const float ux = x0 / result.X, uy = y0 / result.X;
         // Proper rotations prevent numerical inversions from creating tensile sand.
         result.U = {ux, -uy, uy, ux};
-        if (result.X <= 1.e-6f) result.U = Matrix2::Identity();
+        if (result.X <= 1.e-6f)
+            result.U = Matrix2::Identity();
         return result;
     }
 
@@ -111,7 +112,8 @@ namespace Riemann2D::Continuum
         const float alpha = 0.81649658093f * 2 * sine / (3 - sine);
         // Drucker-Prager return mapping, with dimension d = 2.
         const float plasticShear = norm + (lambda + mu) / mu * trace * alpha;
-        if (trace >= 0) ex = ey = 0;
+        if (trace >= 0)
+            ex = ey = 0;
         else if (plasticShear > 0 && norm > 1.e-8f)
         {
             ex -= plasticShear * dx / norm;
@@ -126,15 +128,19 @@ namespace Riemann2D::Continuum
     R2_MPM_HD inline float Weight(int index, float distance)
     {
         const float x = distance - static_cast<float>(index);
-        if (index == 0) return 0.5f * (1.5f - x) * (1.5f - x);
-        if (index == 1) return 0.75f - x * x;
+        if (index == 0)
+            return 0.5f * (1.5f - x) * (1.5f - x);
+        if (index == 1)
+            return 0.75f - x * x;
         return 0.5f * (1.5f + x) * (1.5f + x);
     }
 
     R2_MPM_HD inline float WeightGradient(int index, float distance)
     {
-        if (index == 0) return distance - 1.5f;
-        if (index == 1) return -2 * (distance - 1);
+        if (index == 0)
+            return distance - 1.5f;
+        if (index == 1)
+            return -2 * (distance - 1);
         return distance - 0.5f;
     }
 }

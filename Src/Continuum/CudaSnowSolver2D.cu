@@ -12,15 +12,18 @@ namespace Riemann2D
 
         __device__ Float2 Contact(Float2 position, Float2 velocity, const SnowCapsule2D& capsule, float padding)
         {
-            if (!capsule.Enabled) return velocity;
+            if (!capsule.Enabled)
+                return velocity;
             const Float2 closest{capsule.Center.X, Cuda::Clamp(position.Y, capsule.Center.Y - capsule.HalfLength, capsule.Center.Y + capsule.HalfLength)};
             const Float2 offset = position - closest;
             const float length = sqrtf(Cuda::Dot(offset, offset));
-            if (length >= capsule.Radius + padding) return velocity;
+            if (length >= capsule.Radius + padding)
+                return velocity;
             const Float2 normal = length > 1.e-6f ? (1 / length) * offset : Float2{1, 0};
             const Float2 relative = velocity - Float2{capsule.Velocity.X, capsule.Velocity.Y};
             const float incoming = Cuda::Dot(relative, normal);
-            if (incoming >= 0) return velocity;
+            if (incoming >= 0)
+                return velocity;
             const Float2 tangent = relative - incoming * normal;
             const float friction = fmaxf(0, 1 - capsule.Friction * (-incoming) / fmaxf(sqrtf(Cuda::Dot(tangent, tangent)), 1.e-6f));
             return Float2{capsule.Velocity.X, capsule.Velocity.Y} + friction * tangent;
@@ -30,7 +33,8 @@ namespace Riemann2D
                                          int count, int width, SnowSettings2D settings)
         {
             const int id = blockIdx.x * blockDim.x + threadIdx.x;
-            if (id >= count) return;
+            if (id >= count)
+                return;
             const SnowParticle2D& p = particles[id];
             stresses[id] = Continuum::KirchhoffStress(p.Elastic, p.Affine, p.PlasticVolume, settings.Material);
             const int bx = static_cast<int>(floorf((p.Position.X - settings.BoundsMinimum.X) / settings.CellSize - 0.5f));
@@ -43,7 +47,8 @@ namespace Riemann2D
                                     SnowSettings2D settings, SnowCapsule2D capsule)
         {
             const int id = blockIdx.x * blockDim.x + threadIdx.x;
-            if (id >= width * height) return;
+            if (id >= width * height)
+                return;
             const int x = id % width, y = id / width;
             const float inverse = 1 / settings.CellSize;
             float mass = 0;
@@ -80,12 +85,17 @@ namespace Riemann2D
                 node.OldY = momentum.Y / mass;
                 Float2 velocity{node.OldX + dt * (force.X / mass + settings.Gravity.X), node.OldY + dt * (force.Y / mass + settings.Gravity.Y)};
                 const Float2 position{settings.BoundsMinimum.X + x * settings.CellSize, settings.BoundsMinimum.Y + y * settings.CellSize};
-                if (x < 2 && velocity.X < 0) velocity.X = 0;
-                if (y < 2 && velocity.Y < 0) velocity.Y = 0;
-                if (position.X > settings.BoundsMaximum.X - 2 * settings.CellSize && velocity.X > 0) velocity.X = 0;
-                if (position.Y > settings.BoundsMaximum.Y - 2 * settings.CellSize && velocity.Y > 0) velocity.Y = 0;
+                if (x < 2 && velocity.X < 0)
+                    velocity.X = 0;
+                if (y < 2 && velocity.Y < 0)
+                    velocity.Y = 0;
+                if (position.X > settings.BoundsMaximum.X - 2 * settings.CellSize && velocity.X > 0)
+                    velocity.X = 0;
+                if (position.Y > settings.BoundsMaximum.Y - 2 * settings.CellSize && velocity.Y > 0)
+                    velocity.Y = 0;
                 velocity = Contact(position, velocity, capsule, 0.25f * settings.CellSize);
-                if (position.Y <= settings.FixedBedHeight) velocity = {0,0};
+                if (position.Y <= settings.FixedBedHeight)
+                    velocity = {0, 0};
                 node.X = velocity.X; node.Y = velocity.Y;
             }
             nodes[id] = node;
@@ -95,9 +105,11 @@ namespace Riemann2D
                                          SnowSettings2D settings, SnowCapsule2D capsule)
         {
             const int id = blockIdx.x * blockDim.x + threadIdx.x;
-            if (id >= count) return;
+            if (id >= count)
+                return;
             SnowParticle2D p = particles[id];
-            if (p.Fixed > 0.5f) return;
+            if (p.Fixed > 0.5f)
+                return;
             const float inverse = 1 / settings.CellSize;
             const float gridX = (p.Position.X - settings.BoundsMinimum.X) * inverse;
             const float gridY = (p.Position.Y - settings.BoundsMinimum.Y) * inverse;
@@ -127,8 +139,10 @@ namespace Riemann2D
             Float2 position{p.Position.X + dt * pic.X, p.Position.Y + dt * pic.Y};
             const Float2 low{settings.BoundsMinimum.X + 1.5f * settings.CellSize, settings.BoundsMinimum.Y + 1.5f * settings.CellSize};
             const Float2 high{settings.BoundsMaximum.X - 1.5f * settings.CellSize, settings.BoundsMaximum.Y - 1.5f * settings.CellSize};
-            if (position.X < low.X || position.X > high.X) velocity.X = 0;
-            if (position.Y < low.Y || position.Y > high.Y) velocity.Y = 0;
+            if (position.X < low.X || position.X > high.X)
+                velocity.X = 0;
+            if (position.Y < low.Y || position.Y > high.Y)
+                velocity.Y = 0;
             position = {Cuda::Clamp(position.X, low.X, high.X), Cuda::Clamp(position.Y, low.Y, high.Y)};
             velocity = Contact(position, velocity, capsule, 0);
             if (capsule.Enabled)
@@ -161,7 +175,8 @@ namespace Riemann2D
                 {
                     Cuda::Check(cudaSetDevice(GetCudaBackendInfo().DeviceIndex));
                     Queue.Initialize();
-                    if (particles.empty()) return true;
+                    if (particles.empty())
+                        return true;
                     const int count = static_cast<int>(particles.size());
                     const int width = static_cast<int>(std::ceil((settings.BoundsMaximum.X - settings.BoundsMinimum.X) / settings.CellSize)) + 1;
                     const int height = static_cast<int>(std::ceil((settings.BoundsMaximum.Y - settings.BoundsMinimum.Y) / settings.CellSize)) + 1;
@@ -178,14 +193,15 @@ namespace Riemann2D
                     Cuda::Check(cudaGetLastError());
                     Cuda::Check(cudaMemcpyAsync(Readback.data(), Particles.Data, count * sizeof(SnowParticle2D), cudaMemcpyDeviceToHost, Queue.Handle));
                     Cuda::Check(cudaStreamSynchronize(Queue.Handle));
-                    for (const auto& p : Readback)
+                    for (const SnowParticle2D& p : Readback)
                         if (!std::isfinite(p.Position.X + p.Position.Y + p.Velocity.X + p.Velocity.Y + p.Elastic.Determinant() + p.PlasticVolume))
                             throw std::runtime_error("CUDA MPM produced a non-finite state");
                     particles.swap(Readback); error.clear(); return true;
                 }
                 catch (const std::exception& exception)
                 {
-                    if (Queue.Handle) cudaStreamSynchronize(Queue.Handle);
+                    if (Queue.Handle)
+                        cudaStreamSynchronize(Queue.Handle);
                     error = exception.what(); return false;
                 }
             }

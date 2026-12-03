@@ -65,7 +65,8 @@ namespace Riemann2D
                     Result.API = "Metal";
                     id<MTLDevice> Device = MTLCreateSystemDefaultDevice();
                     Result.Available = Device != nil;
-                    if (Device) Result.DeviceName = Device.name.UTF8String;
+                    if (Device)
+                        Result.DeviceName = Device.name.UTF8String;
                     Result.Message = Device ? "Metal built; device detected" : "No Metal device detected";
                     return Result;
                 }
@@ -125,7 +126,7 @@ namespace Riemann2D
                 {
                     if (!bytes || bytes > 128u * 1024u * 1024u || bytes % 4)
                         throw std::runtime_error("Compute buffer exceeds supported capacity");
-                    auto buffer = std::make_shared<Buffer>();
+                    SharedBuffer buffer = std::make_shared<Buffer>();
                     buffer->Size = bytes;
                     buffer->Resource = [Handle newBufferWithLength:bytes options:MTLResourceStorageModeShared];
                     if (!buffer->Resource)
@@ -137,7 +138,7 @@ namespace Riemann2D
             {
                 @autoreleasepool
                 {
-                    auto &library = Libraries[source];
+                    id<MTLLibrary> &library = Libraries[source];
                     if (!library)
                     {
                         MTLCompileOptions *options = [[MTLCompileOptions alloc] init];
@@ -153,7 +154,7 @@ namespace Riemann2D
                     id<MTLFunction> function = [library newFunctionWithName:[NSString stringWithUTF8String:entry]];
                     if (!function)
                         throw std::runtime_error(std::string("Metal kernel missing: ") + entry);
-                    auto program = std::make_shared<Program>();
+                    SharedProgram program = std::make_shared<Program>();
                     NSError *error = nil;
                     program->Pipeline = [Handle newComputePipelineStateWithFunction:function error:&error];
                     if (!program->Pipeline)
@@ -205,7 +206,7 @@ namespace Riemann2D
                 @autoreleasepool
                 {
                     Submit(true);
-                    for (const auto &request : requests)
+                    for (const Readback &request : requests)
                     {
                         if (!request.Source || request.Bytes > request.Source->Size)
                             throw std::runtime_error("Compute download exceeds buffer size");

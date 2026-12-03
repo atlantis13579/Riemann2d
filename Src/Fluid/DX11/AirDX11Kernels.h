@@ -388,7 +388,8 @@ float NeighborSum(RWByteAddressBuffer pressure, RWByteAddressBuffer solid, Level
             {
 
                 int x = i % l.Width, y = i / l.Width;
-
+)SHADER",
+R"SHADER(
                 if (((x + y) & 1) == parity)
 
                 {

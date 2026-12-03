@@ -23,23 +23,29 @@ namespace Riemann2D
 
         Vector2 WorldBoxContactSupport(const RigidBody2D& body, const Vector2& direction)
         {
-            const auto& box = static_cast<const Box2&>(body.GetShape());
+            const Riemann2D::Box2& box = static_cast<const Box2&>(body.GetShape());
             const Transform2& transform = body.GetTransform();
             const Vector2 localDirection = transform.InverseTransformVector(direction);
             const Vector2 halfExtent = box.GetHalfExtent();
-            const auto supportCoordinate = [](float axisDirection, float halfExtentValue)
+            struct SupportCoordinateCallable
             {
-                if (std::abs(axisDirection) <= Epsilon) return 0.0f;
-                return axisDirection > 0.0f ? halfExtentValue : -halfExtentValue;
+
+                float operator()(float axisDirection, float halfExtentValue) const
+                {
+                    if (std::abs(axisDirection) <= Epsilon)
+                        return 0.0f;
+                    return axisDirection > 0.0f ? halfExtentValue : -halfExtentValue;
+                }
             };
+            const SupportCoordinateCallable supportCoordinate{};
             return transform.TransformPoint({supportCoordinate(localDirection.X, halfExtent.X),
                                              supportCoordinate(localDirection.Y, halfExtent.Y)});
         }
 
         bool SphereSphere(RigidBody2D& bodyA, RigidBody2D& bodyB, Contact2& contact)
         {
-            const auto& sphereA = static_cast<const Sphere2&>(bodyA.GetShape());
-            const auto& sphereB = static_cast<const Sphere2&>(bodyB.GetShape());
+            const Riemann2D::Sphere2& sphereA = static_cast<const Sphere2&>(bodyA.GetShape());
+            const Riemann2D::Sphere2& sphereB = static_cast<const Sphere2&>(bodyB.GetShape());
             const Vector2 delta = bodyB.GetTransform().Position - bodyA.GetTransform().Position;
             const float distanceSquared = delta.SquareLength();
             const float radius = sphereA.GetRadius() + sphereB.GetRadius();
@@ -57,8 +63,8 @@ namespace Riemann2D
 
         bool BoxSphere(RigidBody2D& boxBody, RigidBody2D& sphereBody, Contact2& contact)
         {
-            const auto& box = static_cast<const Box2&>(boxBody.GetShape());
-            const auto& sphere = static_cast<const Sphere2&>(sphereBody.GetShape());
+            const Riemann2D::Box2& box = static_cast<const Box2&>(boxBody.GetShape());
+            const Riemann2D::Sphere2& sphere = static_cast<const Sphere2&>(sphereBody.GetShape());
             const Transform2& boxTransform = boxBody.GetTransform();
             const Vector2 localCenter = boxTransform.InverseTransformPoint(sphereBody.GetTransform().Position);
             const Vector2 half = box.GetHalfExtent();
@@ -170,7 +176,7 @@ namespace Riemann2D
         bool PrimitiveMesh(RigidBody2D& primitiveBody, RigidBody2D& meshBody,
                            bool primitiveIsA, Contact2& contact)
         {
-            const auto& mesh = static_cast<const TriangleMesh2&>(meshBody.GetShape());
+            const Riemann2D::TriangleMesh2& mesh = static_cast<const TriangleMesh2&>(meshBody.GetShape());
             bool found = false;
             Contact2 best = contact;
             for (std::size_t triangleIndex = 0; triangleIndex < mesh.GetTriangleCount(); ++triangleIndex)
@@ -205,8 +211,8 @@ namespace Riemann2D
 
         bool MeshMesh(RigidBody2D& bodyA, RigidBody2D& bodyB, Contact2& contact)
         {
-            const auto& meshA = static_cast<const TriangleMesh2&>(bodyA.GetShape());
-            const auto& meshB = static_cast<const TriangleMesh2&>(bodyB.GetShape());
+            const Riemann2D::TriangleMesh2& meshA = static_cast<const TriangleMesh2&>(bodyA.GetShape());
+            const Riemann2D::TriangleMesh2& meshB = static_cast<const TriangleMesh2&>(bodyB.GetShape());
             bool found = false;
             Contact2 best = contact;
             for (std::size_t indexA = 0; indexA < meshA.GetTriangleCount(); ++indexA)

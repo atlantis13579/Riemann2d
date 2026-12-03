@@ -1,3 +1,4 @@
+#include <functional>
 #include "CudaSolvers.h"
 #include "CudaCommon.cuh"
 #include "Fluid/FluidSimulation2D.h"
@@ -26,20 +27,37 @@ namespace Riemann2D
             Float2 position = Rotate(particle.Position - p.Center, p.Cosine, -p.Sine);
             Float2 velocity = Rotate(particle.Velocity, p.Cosine, -p.Sine);
             if (position.X <= p.Minimum.X + p.ParticleRadius)
-            { position.X = p.Minimum.X + p.ParticleRadius; if (velocity.X < 0.0f) velocity.X *= -p.Restitution; }
+            {
+                position.X = p.Minimum.X + p.ParticleRadius;
+                if (velocity.X < 0.0f)
+                    velocity.X *= -p.Restitution;
+            }
             if (position.X >= p.Maximum.X - p.ParticleRadius)
-            { position.X = p.Maximum.X - p.ParticleRadius; if (velocity.X > 0.0f) velocity.X *= -p.Restitution; }
+            {
+                position.X = p.Maximum.X - p.ParticleRadius;
+                if (velocity.X > 0.0f)
+                    velocity.X *= -p.Restitution;
+            }
             if (position.Y <= p.Minimum.Y + p.ParticleRadius)
-            { position.Y = p.Minimum.Y + p.ParticleRadius; if (velocity.Y < 0.0f) velocity.Y *= -p.Restitution; }
+            {
+                position.Y = p.Minimum.Y + p.ParticleRadius;
+                if (velocity.Y < 0.0f)
+                    velocity.Y *= -p.Restitution;
+            }
             if (position.Y >= p.Maximum.Y - p.ParticleRadius)
-            { position.Y = p.Maximum.Y - p.ParticleRadius; if (velocity.Y > 0.0f) velocity.Y *= -p.Restitution; }
+            {
+                position.Y = p.Maximum.Y - p.ParticleRadius;
+                if (velocity.Y > 0.0f)
+                    velocity.Y *= -p.Restitution;
+            }
             particle.Position = Rotate(position, p.Cosine, p.Sine) + p.Center;
             particle.Velocity = Rotate(velocity, p.Cosine, p.Sine);
         }
         __global__ void Predict(Particle* particles, Float2* previous, Parameters p)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Count) return;
+            if (i >= p.Count)
+                return;
             Particle particle = particles[i];
             previous[i] = particle.Position;
             particle.Velocity = particle.Velocity + p.TimeStep * p.Gravity;
@@ -53,14 +71,16 @@ namespace Riemann2D
         __global__ void BuildGrid(const Particle* particles, int* heads, int* next, Parameters p)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Count) return;
+            if (i >= p.Count)
+                return;
             const int cell = CellY(particles[i].Position, p) * p.GridWidth + CellX(particles[i].Position, p);
             next[i] = atomicExch(heads + cell, i);
         }
         __device__ bool Kernel(Float2 delta, int i, int j, Parameters p, float& weight, Float2& gradient)
         {
             const float d2 = Dot(delta, delta), inverseRadius2 = 1.0f / (p.Radius * p.Radius);
-            if (d2 >= p.Radius * p.Radius || i == j) return false;
+            if (d2 >= p.Radius * p.Radius || i == j)
+                return false;
             if (d2 < 1.0e-12f)
             {
                 const float sign = i < j ? 1.0f : -1.0f;
@@ -74,7 +94,8 @@ namespace Riemann2D
         __global__ void DensityLambda(Particle* particles, const int* heads, const int* next, float* lambdas, Parameters p)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Count) return;
+            if (i >= p.Count)
+                return;
             const Float2 position = particles[i].Position;
             const int cx = CellX(position, p), cy = CellY(position, p);
             float density = 1.0f, gradientSquares = 0.0f; Float2 sum{0.0f, 0.0f};
@@ -83,7 +104,8 @@ namespace Riemann2D
                     for (int j = heads[y * p.GridWidth + x]; j >= 0; j = next[j])
                     {
                         float weight; Float2 gradient;
-                        if (!Kernel(position - particles[j].Position, i, j, p, weight, gradient)) continue;
+                        if (!Kernel(position - particles[j].Position, i, j, p, weight, gradient))
+                            continue;
                         density += weight; gradient = p.InverseDensity * gradient;
                         sum = sum + gradient; gradientSquares += Dot(gradient, gradient);
                     }
@@ -95,7 +117,8 @@ namespace Riemann2D
                                 const float* lambdas, Parameters p)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Count) return;
+            if (i >= p.Count)
+                return;
             Particle particle = particles[i]; Float2 correction{0.0f, 0.0f};
             const int cx = CellX(particle.Position, p), cy = CellY(particle.Position, p);
             for (int y = max(0, cy - 1); y <= min(p.GridHeight - 1, cy + 1); ++y)
@@ -103,7 +126,8 @@ namespace Riemann2D
                     for (int j = heads[y * p.GridWidth + x]; j >= 0; j = next[j])
                     {
                         float weight; Float2 gradient;
-                        if (!Kernel(particle.Position - particles[j].Position, i, j, p, weight, gradient)) continue;
+                        if (!Kernel(particle.Position - particles[j].Position, i, j, p, weight, gradient))
+                            continue;
                         correction = correction + (p.Stiffness * (lambdas[i] + lambdas[j]) * p.InverseDensity) * gradient;
                     }
             const float length = sqrtf(Dot(correction, correction));
@@ -113,12 +137,14 @@ namespace Riemann2D
         __global__ void Reconstruct(Particle* particles, const Float2* previous, Parameters p)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i < p.Count) particles[i].Velocity = (1.0f / p.TimeStep) * (particles[i].Position - previous[i]);
+            if (i < p.Count)
+                particles[i].Velocity = (1.0f / p.TimeStep) * (particles[i].Position - previous[i]);
         }
         __global__ void Viscosity(const Particle* particles, Particle* target, const int* heads, const int* next, Parameters p)
         {
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
-            if (i >= p.Count) return;
+            if (i >= p.Count)
+                return;
             Particle particle = particles[i]; Float2 exchange{0.0f, 0.0f};
             const int cx = CellX(particle.Position, p), cy = CellY(particle.Position, p);
             for (int y = max(0, cy - 1); y <= min(p.GridHeight - 1, cy + 1); ++y)
@@ -126,7 +152,8 @@ namespace Riemann2D
                     for (int j = heads[y * p.GridWidth + x]; j >= 0; j = next[j])
                     {
                         float weight; Float2 gradient;
-                        if (!Kernel(particle.Position - particles[j].Position, i, j, p, weight, gradient)) continue;
+                        if (!Kernel(particle.Position - particles[j].Position, i, j, p, weight, gradient))
+                            continue;
                         exchange = exchange + (p.Viscosity * weight / fmaxf(particle.Density, particles[j].Density)) *
                             (particles[j].Velocity - particle.Velocity);
                     }
@@ -150,9 +177,11 @@ namespace Riemann2D
                 {
                     Check(cudaSetDevice(GetCudaBackendInfo().DeviceIndex)); Queue.Initialize();
                     const int count = static_cast<int>(particles.size());
-                    if (!count) return true;
+                    if (!count)
+                        return true;
                     const float radius = std::max(settings.SmoothingRadius, 2.0f * settings.ParticleRadius);
-                    if (radius <= 0.0f) throw std::runtime_error("Invalid CUDA fluid smoothing radius");
+                    if (radius <= 0.0f)
+                        throw std::runtime_error("Invalid CUDA fluid smoothing radius");
                     Vector2 minimum = Vector2::InfMax(), maximum = Vector2::InfMin();
                     for (float x : {settings.BoundsMinimum.X, settings.BoundsMaximum.X})
                         for (float y : {settings.BoundsMinimum.Y, settings.BoundsMaximum.Y})
@@ -175,7 +204,7 @@ namespace Riemann2D
                     Lambdas.Reserve(count); Next.Reserve(count); Heads.Reserve(p.GridWidth * p.GridHeight);
                     Readback.resize(count);
                     Check(cudaMemcpyAsync(Particles.Data, particles.data(), count * sizeof(Particle), cudaMemcpyHostToDevice, Queue.Handle));
-                    auto rebuild = [&] {
+                    std::function<void()> rebuild = [&] {
                         Check(cudaMemsetAsync(Heads.Data, 0xff, p.GridWidth * p.GridHeight * sizeof(int), Queue.Handle));
                         BuildGrid<<<Blocks(count), 256, 0, Queue.Handle>>>(Particles.Data, Heads.Data, Next.Data, p);
                     };
@@ -202,7 +231,8 @@ namespace Riemann2D
                 }
                 catch (const std::exception& exception)
                 {
-                    if (Queue.Handle) cudaStreamSynchronize(Queue.Handle);
+                    if (Queue.Handle)
+                        cudaStreamSynchronize(Queue.Handle);
                     error = exception.what(); return false;
                 }
             }

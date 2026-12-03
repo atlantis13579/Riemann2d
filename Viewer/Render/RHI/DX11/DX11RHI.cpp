@@ -116,13 +116,21 @@ namespace Riemann2D::Render
             const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
             const D3D_FEATURE_LEVEL fallbackLevels[] = {D3D_FEATURE_LEVEL_11_0};
             D3D_FEATURE_LEVEL selected{};
-            auto createDevice = [&](D3D_DRIVER_TYPE driverType, const D3D_FEATURE_LEVEL* featureLevels,
-                                    UINT featureLevelCount)
+            struct CreateDeviceCallable
             {
-                return D3D11CreateDeviceAndSwapChain(
-                    nullptr, driverType, nullptr, 0, featureLevels, featureLevelCount, D3D11_SDK_VERSION,
-                    &description, &SwapChain, &Device, &selected, &Context);
+                DX11RHI* capturedOwner;
+                DXGI_SWAP_CHAIN_DESC& description;
+                D3D_FEATURE_LEVEL& selected;
+
+                HRESULT operator()(D3D_DRIVER_TYPE driverType, const D3D_FEATURE_LEVEL* featureLevels,
+                                        UINT featureLevelCount) const
+                {
+                    return D3D11CreateDeviceAndSwapChain(
+                        nullptr, driverType, nullptr, 0, featureLevels, featureLevelCount, D3D11_SDK_VERSION,
+                        &description, &capturedOwner->SwapChain, &capturedOwner->Device, &selected, &capturedOwner->Context);
+                }
             };
+            CreateDeviceCallable createDevice{this, description, selected};
 
             HRESULT result = createDevice(D3D_DRIVER_TYPE_HARDWARE, levels, 2);
             if (result == E_INVALIDARG)
@@ -161,7 +169,8 @@ namespace Riemann2D::Render
                 FAILED(D3DCompile(shader.data(), shader.size(), nullptr, nullptr, nullptr, "PSField", "ps_5_0",
                                   D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &fieldCode, &errors)))
             {
-                if (errors) std::fputs(static_cast<const char*>(errors->GetBufferPointer()), stderr);
+                if (errors)
+                    std::fputs(static_cast<const char *>(errors->GetBufferPointer()), stderr);
                 return false;
             }
             if (FAILED(Device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(),
@@ -187,11 +196,13 @@ namespace Riemann2D::Render
             sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
             sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
             sampler.MaxLOD = D3D11_FLOAT32_MAX;
-            if (FAILED(Device->CreateSamplerState(&sampler, &FieldSampler))) return false;
+            if (FAILED(Device->CreateSamplerState(&sampler, &FieldSampler)))
+                return false;
             D3D11_BUFFER_DESC constants{};
             constants.ByteWidth = 16; constants.Usage = D3D11_USAGE_DYNAMIC;
             constants.BindFlags = D3D11_BIND_CONSTANT_BUFFER; constants.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-            if (FAILED(Device->CreateBuffer(&constants, nullptr, &FieldConstants))) return false;
+            if (FAILED(Device->CreateBuffer(&constants, nullptr, &FieldConstants)))
+                return false;
             D3D11_BLEND_DESC blend{};
             blend.RenderTarget[0].BlendEnable = TRUE;
             blend.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
@@ -232,7 +243,8 @@ namespace Riemann2D::Render
 
         bool DX11RHI::BindField(const ScalarField& field)
         {
-            if (!field.IsValid()) return false;
+            if (!field.IsValid())
+                return false;
             ID3D11ShaderResourceView* empty = nullptr;
             Context->PSSetShaderResources(0, 1, &empty);
             if (!FieldTexture || FieldWidth != field.Width || FieldHeight != field.Height)
@@ -244,16 +256,19 @@ namespace Riemann2D::Render
                 description.Format = DXGI_FORMAT_R32_FLOAT; description.Usage = D3D11_USAGE_DYNAMIC;
                 description.BindFlags = D3D11_BIND_SHADER_RESOURCE; description.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
                 if (FAILED(Device->CreateTexture2D(&description, nullptr, &FieldTexture)) ||
-                    FAILED(Device->CreateShaderResourceView(FieldTexture.Get(), nullptr, &FieldView))) return false;
+                    FAILED(Device->CreateShaderResourceView(FieldTexture.Get(), nullptr, &FieldView)))
+                    return false;
                 FieldWidth = field.Width; FieldHeight = field.Height;
             }
             D3D11_MAPPED_SUBRESOURCE mapping{};
-            if (FAILED(Context->Map(FieldTexture.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping))) return false;
+            if (FAILED(Context->Map(FieldTexture.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping)))
+                return false;
             for (int y = 0; y < field.Height; ++y)
                 std::memcpy(static_cast<char*>(mapping.pData) + y * mapping.RowPitch,
                             field.Values.data() + y * field.Width, field.Width * sizeof(float));
             Context->Unmap(FieldTexture.Get(), 0);
-            if (FAILED(Context->Map(FieldConstants.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping))) return false;
+            if (FAILED(Context->Map(FieldConstants.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping)))
+                return false;
             const float values[4] = {1.0f / field.Width, 1.0f / field.Height,
                                     static_cast<float>(field.Material), field.Rotation};
             std::memcpy(mapping.pData, values, sizeof(values));
@@ -276,7 +291,8 @@ namespace Riemann2D::Render
                 description.BindFlags = D3D11_BIND_VERTEX_BUFFER;
                 description.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
                 VertexBuffer.Reset();
-                if (FAILED(Device->CreateBuffer(&description, nullptr, &VertexBuffer))) return false;
+                if (FAILED(Device->CreateBuffer(&description, nullptr, &VertexBuffer)))
+                    return false;
             }
             if (indexCount > IndexCapacity)
             {
@@ -287,7 +303,8 @@ namespace Riemann2D::Render
                 description.BindFlags = D3D11_BIND_INDEX_BUFFER;
                 description.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
                 IndexBuffer.Reset();
-                if (FAILED(Device->CreateBuffer(&description, nullptr, &IndexBuffer))) return false;
+                if (FAILED(Device->CreateBuffer(&description, nullptr, &IndexBuffer)))
+                    return false;
             }
             return true;
         }
@@ -311,7 +328,7 @@ namespace Riemann2D::Render
                     Context->Unmap(VertexBuffer.Get(), 0);
                     continue;
                 }
-                auto* vertices = static_cast<GPUVertex*>(vertexMap.pData);
+                Riemann2D::Render::GPUVertex* vertices = static_cast<GPUVertex*>(vertexMap.pData);
                 for (std::size_t index = 0; index < packet.Vertices.size(); ++index)
                 {
                     const Vertex& source = packet.Vertices[index];
@@ -331,9 +348,11 @@ namespace Riemann2D::Render
                     ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
                 if (packet.Field)
                 {
-                    if (!BindField(*packet.Field)) continue;
+                    if (!BindField(*packet.Field))
+                        continue;
                 }
-                else Context->PSSetShader(PixelShader.Get(), nullptr, 0);
+                else
+                    Context->PSSetShader(PixelShader.Get(), nullptr, 0);
                 Context->DrawIndexed(static_cast<UINT>(packet.Indices.size()), 0, 0);
             }
         }
@@ -357,31 +376,36 @@ namespace Riemann2D::Render
             Context->OMSetBlendState(BlendState.Get(), blendFactor, 0xffffffffu);
             DrawPackets(frame.WorldDraws, frame, false);
             DrawPackets(frame.UserInterfaceDraws, frame, true);
-            if (!frame.CapturePath.empty()) Capture(frame.CapturePath);
+            if (!frame.CapturePath.empty())
+                Capture(frame.CapturePath);
             SwapChain->Present(1, 0);
         }
 
         void DX11RHI::Capture(const std::string& path)
         {
             ComPtr<ID3D11Texture2D> buffer;
-            if (FAILED(SwapChain->GetBuffer(0, IID_PPV_ARGS(&buffer)))) return;
+            if (FAILED(SwapChain->GetBuffer(0, IID_PPV_ARGS(&buffer))))
+                return;
             D3D11_TEXTURE2D_DESC description{};
             buffer->GetDesc(&description);
             description.Usage = D3D11_USAGE_STAGING;
             description.BindFlags = 0;
             description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
             ComPtr<ID3D11Texture2D> staging;
-            if (FAILED(Device->CreateTexture2D(&description, nullptr, &staging))) return;
+            if (FAILED(Device->CreateTexture2D(&description, nullptr, &staging)))
+                return;
             Context->CopyResource(staging.Get(), buffer.Get());
             D3D11_MAPPED_SUBRESOURCE mapping{};
-            if (FAILED(Context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapping))) return;
+            if (FAILED(Context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapping)))
+                return;
             std::ofstream output(path, std::ios::binary);
             output << "P6\n" << Width << " " << Height << "\n255\n";
             std::vector<char> row(static_cast<std::size_t>(Width * 3));
             for (int y = 0; y < Height; ++y)
             {
-                const auto* source = static_cast<const char*>(mapping.pData) + y * mapping.RowPitch;
-                for (int x = 0; x < Width; ++x) std::memcpy(row.data() + x * 3, source + x * 4, 3);
+                const char* source = static_cast<const char*>(mapping.pData) + y * mapping.RowPitch;
+                for (int x = 0; x < Width; ++x)
+                    std::memcpy(row.data() + x * 3, source + x * 4, 3);
                 output.write(row.data(), static_cast<std::streamsize>(row.size()));
             }
             Context->Unmap(staging.Get(), 0);
@@ -389,7 +413,8 @@ namespace Riemann2D::Render
 
         void DX11RHI::Shutdown()
         {
-            if (Context) Context->ClearState();
+            if (Context)
+                Context->ClearState();
             IndexBuffer.Reset(); VertexBuffer.Reset(); RasterizerState.Reset();
             BlendState.Reset(); InputLayout.Reset();
             FieldConstants.Reset(); FieldSampler.Reset(); FieldView.Reset(); FieldTexture.Reset();

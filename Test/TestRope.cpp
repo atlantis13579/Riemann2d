@@ -12,8 +12,9 @@ R2_TEST("XPBD rope keeps pinned endpoints and limits stretch")
     rope.CreateLine({-5.0f, 4.0f}, {5.0f, 4.0f}, 21);
     rope.PinParticle(0, {-5.0f, 4.0f});
     rope.PinParticle(20, {5.0f, 4.0f});
-    for (int step = 0; step < 240; ++step) rope.Step(1.0f / 120.0f);
-    const auto& particles = rope.GetParticles();
+    for (int step = 0; step < 240; ++step)
+        rope.Step(1.0f / 120.0f);
+    const std::vector<Riemann2D::RopeParticle2D>& particles = rope.GetParticles();
     R2_REQUIRE((particles.front().Position - Vector2{-5.0f, 4.0f}).Length() < 1.0e-6f);
     R2_REQUIRE((particles.back().Position - Vector2{5.0f, 4.0f}).Length() < 1.0e-6f);
     R2_REQUIRE(particles[10].Position.Y < 3.9f);

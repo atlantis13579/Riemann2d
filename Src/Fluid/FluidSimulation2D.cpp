@@ -30,7 +30,8 @@ namespace Riemann2D
 
     void FluidSimulation2D::Step(float deltaTime)
     {
-        if (Particles.empty() || deltaTime <= 0.0f || !std::isfinite(deltaTime)) return;
+        if (Particles.empty() || deltaTime <= 0.0f || !std::isfinite(deltaTime))
+            return;
         deltaTime = std::min(deltaTime, 1.0f / 20.0f);
         const float targetStep = 1.0f / 120.0f;
         const int substeps = std::min(std::max(Settings.MaxSubsteps, 1),
@@ -38,27 +39,35 @@ namespace Riemann2D
         const float substep = deltaTime / static_cast<float>(substeps);
         if (Backend != FluidComputeBackend::CPU)
         {
-            if (!GpuSolver.Instance) GpuSolver.Instance = Backend == FluidComputeBackend::CUDA ?
-                CreateCudaFluidSolver() : Backend == FluidComputeBackend::Metal ? CreateMetalFluidSolver() : CreateDX11FluidSolver();
+            if (!GpuSolver.Instance)
+                GpuSolver.Instance = Backend == FluidComputeBackend::CUDA ? CreateCudaFluidSolver() : Backend == FluidComputeBackend::Metal ? CreateMetalFluidSolver()
+                                                                                                                                            : CreateDX11FluidSolver();
             if (GpuSolver.Instance && GpuSolver.Instance->Step(Settings, GetKernelRestDensity(),
                 substep, substeps, Particles, BackendError))
             {
                 Grid.Build(Particles, std::max(Settings.SmoothingRadius, 2.0f * Settings.ParticleRadius));
                 return;
             }
-            if (BackendError.empty()) BackendError = "GPU backend creation failed";
+            if (BackendError.empty())
+                BackendError = "GPU backend creation failed";
             Backend = FluidComputeBackend::CPU;
             GpuSolver.Instance.reset();
         }
-        for (int index = 0; index < substeps; ++index) Substep(substep);
+        for (int index = 0; index < substeps; ++index)
+            Substep(substep);
     }
 
     bool FluidSimulation2D::SetBackend(FluidComputeBackend backend)
     {
         BackendError.clear();
-        const auto& availability = GetOperatorAvailability(GpuOperator::Liquid, backend);
-        if (!availability.Available) { BackendError = availability.Message; return false; }
-        if (Backend != backend) GpuSolver.Instance.reset();
+        const Riemann2D::OperatorAvailability& availability = GetOperatorAvailability(GpuOperator::Liquid, backend);
+        if (!availability.Available)
+        {
+            BackendError = availability.Message;
+            return false;
+        }
+        if (Backend != backend)
+            GpuSolver.Instance.reset();
         Backend = backend;
         return true;
     }
@@ -73,7 +82,8 @@ namespace Riemann2D
 
     float FluidSimulation2D::GetKernelRestDensity() const
     {
-        if (Settings.RestKernelDensity > 0.0f) return Settings.RestKernelDensity;
+        if (Settings.RestKernelDensity > 0.0f)
+            return Settings.RestKernelDensity;
         const float radius = std::max(Settings.SmoothingRadius, 2.0f * Settings.ParticleRadius);
         const int extent = static_cast<int>(std::ceil(radius / InitialSpacing));
         float density = 0.0f;
@@ -93,7 +103,8 @@ namespace Riemann2D
         float weightSum = 0.0f;
         Grid.Query(position, radius, [&](std::size_t index) {
             const float distance = (Particles[index].Position - position).Length();
-            if (distance < radius) weightSum += 1.0f - distance / radius;
+            if (distance < radius)
+                weightSum += 1.0f - distance / radius;
         });
         return Clamp(weightSum, 0.0f, 1.0f);
     }
@@ -105,7 +116,8 @@ namespace Riemann2D
         float weightSum = 0.0f;
         Grid.Query(position, radius, [&](std::size_t index) {
             const float distance = (Particles[index].Position - position).Length();
-            if (distance >= radius) return;
+            if (distance >= radius)
+                return;
             const float weight = 1.0f - distance / radius;
             velocity += weight * Particles[index].Velocity;
             weightSum += weight;
@@ -120,17 +132,20 @@ namespace Riemann2D
         const float inverseRadiusSquared = 1.0f / (radius * radius);
         for (std::size_t first = 0; first < Particles.size(); ++first)
         {
-            Grid.Query(Particles[first].Position, radius, [&](std::size_t second) {
-                if (second <= first) return;
-                Vector2 delta = Particles[first].Position - Particles[second].Position;
-                const float distanceSquared = delta.SquareLength();
-                if (distanceSquared >= radius * radius) return;
-                if (distanceSquared < 1.0e-12f)
-                    delta = ((first + second) & 1u) ? Vector2{0.001f * radius, 0.0f}
-                                                                 : Vector2{0.0f, 0.001f * radius};
-                const float q = 1.0f - distanceSquared * inverseRadiusSquared;
-                Pairs.push_back({first, second, (-6.0f * inverseRadiusSquared * q * q) * delta, q * q * q});
-            });
+            Grid.Query(Particles[first].Position, radius, [&](std::size_t second)
+                       {
+                           if (second <= first)
+                               return;
+                           Vector2 delta = Particles[first].Position - Particles[second].Position;
+                           const float distanceSquared = delta.SquareLength();
+                           if (distanceSquared >= radius * radius)
+                               return;
+                           if (distanceSquared < 1.0e-12f)
+                               delta = ((first + second) & 1u) ? Vector2{0.001f * radius, 0.0f}
+                                                               : Vector2{0.0f, 0.001f * radius};
+                           const float q = 1.0f - distanceSquared * inverseRadiusSquared;
+                           Pairs.push_back({first, second, (-6.0f * inverseRadiusSquared * q * q) * delta, q * q * q});
+                       });
         }
     }
 
@@ -154,8 +169,9 @@ namespace Riemann2D
             BuildPairs(radius);
             GradientSums.assign(count, Vector2::Zero());
             GradientSquares.assign(count, 0.0f);
-            for (auto& particle : Particles) particle.Density = 1.0f;
-            for (const auto& pair : Pairs)
+            for (Riemann2D::FluidParticle2D &particle : Particles)
+                particle.Density = 1.0f;
+            for (const Riemann2D::FluidSimulation2D::NeighborPair& pair : Pairs)
             {
                 Particles[pair.First].Density += pair.Weight;
                 Particles[pair.Second].Density += pair.Weight;
@@ -171,7 +187,7 @@ namespace Riemann2D
                 Lambdas[i] = -constraint / (GradientSquares[i] + GradientSums[i].SquareLength() + 0.01f / (radius * radius));
             }
             VelocityDeltas.assign(count, Vector2::Zero());
-            for (const auto& pair : Pairs)
+            for (const Riemann2D::FluidSimulation2D::NeighborPair& pair : Pairs)
             {
                 const Vector2 correction = (Clamp(Settings.PressureStiffness, 0.0f, 1.0f) *
                     (Lambdas[pair.First] + Lambdas[pair.Second]) * inverseRestDensity) * pair.Gradient;
@@ -190,7 +206,7 @@ namespace Riemann2D
         UpdateDensities();
         VelocityDeltas.assign(count, Vector2::Zero());
         const float viscosity = 1.0f - std::exp(-std::max(Settings.Viscosity, 0.0f) * deltaTime * 60.0f);
-        for (const auto& pair : Pairs)
+        for (const Riemann2D::FluidSimulation2D::NeighborPair& pair : Pairs)
         {
             const float weight = viscosity * pair.Weight /
                 std::max(Particles[pair.First].Density, Particles[pair.Second].Density);
@@ -216,22 +232,26 @@ namespace Riemann2D
         if (localPosition.X <= minimum.X)
         {
             localPosition.X = minimum.X;
-            if (localVelocity.X < 0.0f) localVelocity.X *= -Settings.BoundaryRestitution;
+            if (localVelocity.X < 0.0f)
+                localVelocity.X *= -Settings.BoundaryRestitution;
         }
         else if (localPosition.X >= maximum.X)
         {
             localPosition.X = maximum.X;
-            if (localVelocity.X > 0.0f) localVelocity.X *= -Settings.BoundaryRestitution;
+            if (localVelocity.X > 0.0f)
+                localVelocity.X *= -Settings.BoundaryRestitution;
         }
         if (localPosition.Y <= minimum.Y)
         {
             localPosition.Y = minimum.Y;
-            if (localVelocity.Y < 0.0f) localVelocity.Y *= -Settings.BoundaryRestitution;
+            if (localVelocity.Y < 0.0f)
+                localVelocity.Y *= -Settings.BoundaryRestitution;
         }
         else if (localPosition.Y >= maximum.Y)
         {
             localPosition.Y = maximum.Y;
-            if (localVelocity.Y > 0.0f) localVelocity.Y *= -Settings.BoundaryRestitution;
+            if (localVelocity.Y > 0.0f)
+                localVelocity.Y *= -Settings.BoundaryRestitution;
         }
         particle.Position = Settings.ContainerTransform.TransformPoint(localPosition);
         particle.Velocity = Settings.ContainerTransform.TransformVector(localVelocity);
@@ -240,8 +260,9 @@ namespace Riemann2D
     void FluidSimulation2D::UpdateDensities()
     {
         BuildPairs(std::max(Settings.SmoothingRadius, 2.0f * Settings.ParticleRadius));
-        for (auto& particle : Particles) particle.Density = 1.0f;
-        for (const auto& pair : Pairs)
+        for (Riemann2D::FluidParticle2D &particle : Particles)
+            particle.Density = 1.0f;
+        for (const Riemann2D::FluidSimulation2D::NeighborPair& pair : Pairs)
         {
             Particles[pair.First].Density += pair.Weight;
             Particles[pair.Second].Density += pair.Weight;

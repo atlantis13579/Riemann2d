@@ -59,7 +59,8 @@ namespace Riemann2D
             for (std::size_t i = 0; i < vertices.size(); ++i)
             {
                 const Vector2 edge = vertices[(i + 1) % vertices.size()] - vertices[i];
-                if (orientation * edge.Cross(p - vertices[i]) < -padding * edge.Length()) return false;
+                if (orientation * edge.Cross(p - vertices[i]) < -padding * edge.Length())
+                    return false;
             }
             return true;
         }
@@ -79,7 +80,7 @@ namespace Riemann2D
                 return p.Abs() <= static_cast<const Box2&>(shape).GetHalfExtent() + padding;
             case ShapeType2::Capsule2:
             {
-                const auto& capsule = static_cast<const Capsule2&>(shape);
+                const Riemann2D::Capsule2& capsule = static_cast<const Capsule2&>(shape);
                 const Vector2 offset = p - Vector2{Clamp(p.X, -capsule.GetHalfLength(), capsule.GetHalfLength()),0};
                 const float r = capsule.GetRadius() + padding;
                 return offset.SquareLength() <= r * r;
@@ -88,9 +89,10 @@ namespace Riemann2D
                 return InsidePolygon(static_cast<const Convex2&>(shape).GetVertices(), p, padding);
             case ShapeType2::TriangleMesh2:
             {
-                const auto& mesh = static_cast<const TriangleMesh2&>(shape);
+                const Riemann2D::TriangleMesh2& mesh = static_cast<const TriangleMesh2&>(shape);
                 for (std::size_t i = 0; i < mesh.GetTriangleCount(); ++i)
-                    if (InsidePolygon(mesh.GetTriangle(i), p, padding)) return true;
+                    if (InsidePolygon(mesh.GetTriangle(i), p, padding))
+                        return true;
                 return false;
             }
             }
@@ -104,7 +106,8 @@ namespace Riemann2D
         Clear();
         if (width < 3 || height < 3 || width > 4096 || height > 4096 ||
             !std::isfinite(minimum.X + minimum.Y + maximum.X + maximum.Y) ||
-            minimum.X >= maximum.X || minimum.Y >= maximum.Y) return false;
+            minimum.X >= maximum.X || minimum.Y >= maximum.Y)
+            return false;
         BoundsMinimum = minimum; BoundsMaximum = maximum;
         Width = width; Height = height;
         CellSize = {(maximum.X - minimum.X) / width, (maximum.Y - minimum.Y) / height};
@@ -132,7 +135,8 @@ namespace Riemann2D
                         (((x > 0) + (x + 1 < width)) * level.WeightX +
                          ((y > 0) + (y + 1 < height)) * level.WeightY);
             PressureLevels.push_back(std::move(level));
-            if (width <= 4 && height <= 4) break;
+            if (width <= 4 && height <= 4)
+                break;
             width = (width + 1) / 2; height = (height + 1) / 2;
         }
         return true;
@@ -164,7 +168,8 @@ namespace Riemann2D
     void AerodynamicsSimulation2D::SynchronizeRigidBodies()
     {
         RigidBoundary.Update(RigidWorld, BoundsMinimum, CellSize, Width, Height);
-        if (RigidBoundary.Active() && StepGpu(0, true, true)) return;
+        if (RigidBoundary.Active() && StepGpu(0, true, true))
+            return;
         RigidBoundary.DisplaceDensity(Density);
         RigidBoundary.EnforceVelocity(U, V);
     }
@@ -172,29 +177,37 @@ namespace Riemann2D
     void AerodynamicsSimulation2D::AddDensity(const Vector2& position, float amount)
     {
         if (!Width || position.X < BoundsMinimum.X || position.Y < BoundsMinimum.Y ||
-            position.X >= BoundsMaximum.X || position.Y >= BoundsMaximum.Y) return;
+            position.X >= BoundsMaximum.X || position.Y >= BoundsMaximum.Y)
+            return;
         const int x = static_cast<int>((position.X - BoundsMinimum.X) * InverseCellSize.X);
         const int y = static_cast<int>((position.Y - BoundsMinimum.Y) * InverseCellSize.Y);
-        if (RigidBoundary.IsSolid(x,y)) return;
+        if (RigidBoundary.IsSolid(x, y))
+            return;
         Density[y * Width + x] = std::max(0.0f, Density[y * Width + x] + amount);
     }
 
     void AerodynamicsSimulation2D::AddVelocity(const Vector2& position, const Vector2& velocity)
     {
         if (!Width || position.X < BoundsMinimum.X || position.Y < BoundsMinimum.Y ||
-            position.X >= BoundsMaximum.X || position.Y >= BoundsMaximum.Y) return;
+            position.X >= BoundsMaximum.X || position.Y >= BoundsMaximum.Y)
+            return;
         const int x = static_cast<int>((position.X - BoundsMinimum.X) * InverseCellSize.X);
         const int y = static_cast<int>((position.Y - BoundsMinimum.Y) * InverseCellSize.Y);
-        if (x > 0) U[y * (Width + 1) + x] += 0.5f * velocity.X;
-        if (x + 1 < Width) U[y * (Width + 1) + x + 1] += 0.5f * velocity.X;
-        if (y > 0) V[y * Width + x] += 0.5f * velocity.Y;
-        if (y + 1 < Height) V[(y + 1) * Width + x] += 0.5f * velocity.Y;
+        if (x > 0)
+            U[y * (Width + 1) + x] += 0.5f * velocity.X;
+        if (x + 1 < Width)
+            U[y * (Width + 1) + x + 1] += 0.5f * velocity.X;
+        if (y > 0)
+            V[y * Width + x] += 0.5f * velocity.Y;
+        if (y + 1 < Height)
+            V[(y + 1) * Width + x] += 0.5f * velocity.Y;
     }
 
     void AerodynamicsSimulation2D::AddEmitter(const Vector2& position, float radius, float densityRate,
                                                const Vector2& velocity, float deltaTime)
     {
-        if (!Width || radius <= 0.0f || deltaTime <= 0.0f) return;
+        if (!Width || radius <= 0.0f || deltaTime <= 0.0f)
+            return;
         const int x0 = std::max(0, static_cast<int>(std::floor((position.X - radius - BoundsMinimum.X) * InverseCellSize.X)));
         const int y0 = std::max(0, static_cast<int>(std::floor((position.Y - radius - BoundsMinimum.Y) * InverseCellSize.Y)));
         const int x1 = std::min(Width - 1, static_cast<int>((position.X + radius - BoundsMinimum.X) * InverseCellSize.X));
@@ -203,7 +216,8 @@ namespace Riemann2D
         for (int y = y0; y <= y1; ++y)
             for (int x = x0; x <= x1; ++x)
             {
-                if (RigidBoundary.IsSolid(x,y)) continue;
+                if (RigidBoundary.IsSolid(x, y))
+                    continue;
                 const float q = std::max(0.0f, 1.0f - (GetCellCenter(x, y) - position).SquareLength() / (radius * radius));
                 const float weight = q * q;
                 Density[y * Width + x] = std::max(0.0f, Density[y * Width + x] + densityRate * deltaTime * weight);
@@ -231,7 +245,8 @@ namespace Riemann2D
     float AerodynamicsSimulation2D::SampleDensity(const Vector2& position) const
     {
         if (RigidBoundary.IsSolid(static_cast<int>(std::floor((position.X-BoundsMinimum.X)*InverseCellSize.X)),
-                                  static_cast<int>(std::floor((position.Y-BoundsMinimum.Y)*InverseCellSize.Y)))) return 0;
+                                  static_cast<int>(std::floor((position.Y-BoundsMinimum.Y)*InverseCellSize.Y))))
+            return 0;
         return Width ? BilinearSample(Width, Height, (position.X - BoundsMinimum.X) * InverseCellSize.X - 0.5f,
             (position.Y - BoundsMinimum.Y) * InverseCellSize.Y - 0.5f).Read(Density) : 0.0f;
     }
@@ -246,12 +261,13 @@ namespace Riemann2D
         if (!Width || ProjectionTimeStep <= 0.0f || !std::isfinite(position.X) || !std::isfinite(position.Y) ||
             position.X < BoundsMinimum.X || position.X > BoundsMaximum.X ||
             position.Y < BoundsMinimum.Y || position.Y > BoundsMaximum.Y ||
-            !std::isfinite(Settings.AirDensity) || Settings.AirDensity <= 0.0f) return 0.0f;
+            !std::isfinite(Settings.AirDensity) || Settings.AirDensity <= 0.0f)
+            return 0.0f;
         // Projection solves u_new = u_star - grad(phi), where phi = dt * p / rho.
         const BilinearSample sample(Width, Height,
             (position.X - BoundsMinimum.X) * InverseCellSize.X - 0.5f,
             (position.Y - BoundsMinimum.Y) * InverseCellSize.Y - 0.5f);
-        const auto& p = PressureLevels.front().Pressure;
+        const std::vector<float>& p = PressureLevels.front().Pressure;
         const float a = RigidBoundary.ExteriorValue(p,sample.A), b = RigidBoundary.ExteriorValue(p,sample.B);
         const float c = RigidBoundary.ExteriorValue(p,sample.C), d = RigidBoundary.ExteriorValue(p,sample.D);
         return Settings.AirDensity / ProjectionTimeStep *
@@ -260,7 +276,8 @@ namespace Riemann2D
 
     Vector2 AerodynamicsSimulation2D::GetVelocity(int x, int y) const
     {
-        if (!Width) return Vector2::Zero();
+        if (!Width)
+            return Vector2::Zero();
         x = std::clamp(x, 0, Width - 1); y = std::clamp(y, 0, Height - 1);
         return {0.5f * (U[y * (Width + 1) + x] + U[y * (Width + 1) + x + 1]),
                 0.5f * (V[y * Width + x] + V[(y + 1) * Width + x])};
@@ -268,7 +285,8 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::EnforceBoundary()
     {
-        for (int y = 0; y < Height; ++y) U[y * (Width + 1)] = U[y * (Width + 1) + Width] = 0.0f;
+        for (int y = 0; y < Height; ++y)
+            U[y * (Width + 1)] = U[y * (Width + 1) + Width] = 0.0f;
         std::fill(V.begin(), V.begin() + Width, 0.0f);
         std::fill(V.end() - Width, V.end(), 0.0f);
     }
@@ -276,7 +294,7 @@ namespace Riemann2D
     void AerodynamicsSimulation2D::SmoothPressure(PressureLevel& level, int iterations)
     {
         const int w = level.Width, h = level.Height;
-        auto& p = level.Pressure;
+        std::vector<float>& p = level.Pressure;
         for (int iteration = 0; iteration < iterations; ++iteration)
             for (int parity = 0; parity < 2; ++parity)
             {
@@ -296,11 +314,15 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::MultigridCycle(std::size_t index)
     {
-        auto& level = PressureLevels[index];
-        if (index + 1 == PressureLevels.size()) { SmoothPressure(level, 40); return; }
+        Riemann2D::AerodynamicsSimulation2D::PressureLevel& level = PressureLevels[index];
+        if (index + 1 == PressureLevels.size())
+        {
+            SmoothPressure(level, 40);
+            return;
+        }
         SmoothPressure(level, 2);
         const int w = level.Width, h = level.Height;
-        const auto& p = level.Pressure;
+        const std::vector<float>& p = level.Pressure;
 #if defined(_OPENMP)
 #pragma omp parallel for if (w * h >= 32768) num_threads(4) schedule(static)
 #endif
@@ -312,7 +334,7 @@ namespace Riemann2D
                     ((y > 0 ? p[i - w] : 0.0f) + (y + 1 < h ? p[i + w] : 0.0f)) * level.WeightY;
                 level.Residual[i] = level.RightHandSide[i] - p[i] / level.InverseDiagonal[i] + sum;
             }
-        auto& coarse = PressureLevels[index + 1];
+        Riemann2D::AerodynamicsSimulation2D::PressureLevel& coarse = PressureLevels[index + 1];
         for (int y = 0; y < coarse.Height; ++y)
             for (int x = 0; x < coarse.Width; ++x)
             {
@@ -325,7 +347,8 @@ namespace Riemann2D
         // The closed-box Neumann problem has a constant null space.
         const float mean = std::accumulate(coarse.RightHandSide.begin(), coarse.RightHandSide.end(), 0.0f) /
             static_cast<float>(coarse.RightHandSide.size());
-        for (auto& value : coarse.RightHandSide) value -= mean;
+        for (float &value : coarse.RightHandSide)
+            value -= mean;
         std::fill(coarse.Pressure.begin(), coarse.Pressure.end(), 0.0f);
         MultigridCycle(index + 1);
 #if defined(_OPENMP)
@@ -341,9 +364,10 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::ProjectVelocityCPU()
     {
-        if (!Width) return;
+        if (!Width)
+            return;
         EnforceBoundary();
-        auto& level = PressureLevels.front();
+        Riemann2D::AerodynamicsSimulation2D::PressureLevel& level = PressureLevels.front();
 #if defined(_OPENMP)
 #pragma omp parallel for if (Width * Height >= 32768) num_threads(4) schedule(static)
 #endif
@@ -354,8 +378,9 @@ namespace Riemann2D
                      (V[(y + 1) * Width + x] - V[y * Width + x]) * InverseCellSize.Y;
         std::fill(level.Pressure.begin(), level.Pressure.end(), 0.0f);
         const int cycles = std::max(1, (Settings.PressureIterations + 7) / 8);
-        for (int iteration = 0; iteration < cycles; ++iteration) MultigridCycle(0);
-        const auto& pressure = level.Pressure;
+        for (int iteration = 0; iteration < cycles; ++iteration)
+            MultigridCycle(0);
+        const std::vector<float>& pressure = level.Pressure;
 #if defined(_OPENMP)
 #pragma omp parallel for if (Width * Height >= 32768) num_threads(4) schedule(static)
 #endif
@@ -379,8 +404,8 @@ namespace Riemann2D
         for (int component = 0; component < 2; ++component)
         {
             const int w = Width + (component == 0), h = Height + (component == 1);
-            const auto& source = component == 0 ? U : V;
-            auto& target = component == 0 ? UScratch : VScratch;
+            const std::vector<float>& source = component == 0 ? U : V;
+            std::vector<float>& target = component == 0 ? UScratch : VScratch;
 #if defined(_OPENMP)
 #pragma omp parallel for if (w * h >= 32768) num_threads(4) schedule(static)
 #endif
@@ -404,12 +429,14 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::ApplyVorticity(float deltaTime)
     {
-        if (Settings.VorticityStrength <= 0.0f) return;
+        if (Settings.VorticityStrength <= 0.0f)
+            return;
 #if defined(_OPENMP)
 #pragma omp parallel for if (Width * Height >= 32768) num_threads(4) schedule(static)
 #endif
         for (int y = 0; y < Height; ++y)
-            for (int x = 0; x < Width; ++x) CenterVelocity[y * Width + x] = GetVelocity(x, y);
+            for (int x = 0; x < Width; ++x)
+                CenterVelocity[y * Width + x] = GetVelocity(x, y);
 #if defined(_OPENMP)
 #pragma omp parallel for if (Width * Height >= 32768) num_threads(4) schedule(static)
 #endif
@@ -488,10 +515,12 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::Step(float deltaTime)
     {
-        if (!Width || deltaTime <= 0.0f || !std::isfinite(deltaTime)) return;
+        if (!Width || deltaTime <= 0.0f || !std::isfinite(deltaTime))
+            return;
         deltaTime = std::min(deltaTime, std::max(Settings.MaximumTimeStep, 1.0e-5f));
         ProjectionTimeStep = deltaTime;
-        if (RigidWorld) RigidBoundary.Update(RigidWorld, BoundsMinimum, CellSize, Width, Height);
+        if (RigidWorld)
+            RigidBoundary.Update(RigidWorld, BoundsMinimum, CellSize, Width, Height);
         if (StepGpu(deltaTime, false))
         {
             ApplyRigidBodyForces();
@@ -513,23 +542,32 @@ namespace Riemann2D
     bool AerodynamicsSimulation2D::SetBackend(FluidComputeBackend backend)
     {
         BackendError.clear();
-        const auto& availability = GetOperatorAvailability(GpuOperator::Air, backend);
-        if (!availability.Available) { BackendError = availability.Message; return false; }
-        if (Backend != backend) GpuSolver.Instance.reset();
+        const Riemann2D::OperatorAvailability& availability = GetOperatorAvailability(GpuOperator::Air, backend);
+        if (!availability.Available)
+        {
+            BackendError = availability.Message;
+            return false;
+        }
+        if (Backend != backend)
+            GpuSolver.Instance.reset();
         Backend = backend;
         return true;
     }
 
     bool AerodynamicsSimulation2D::StepGpu(float deltaTime, bool projectOnly, bool synchronizeOnly)
     {
-        if (Backend == FluidComputeBackend::CPU || !Width) return false;
-        if (!GpuSolver.Instance) GpuSolver.Instance = Backend == FluidComputeBackend::CUDA ?
-            CreateCudaAirSolver() : Backend == FluidComputeBackend::Metal ? CreateMetalAirSolver() : CreateDX11AirSolver();
-        const auto boundary = RigidBoundary.GetGpuData();
+        if (Backend == FluidComputeBackend::CPU || !Width)
+            return false;
+        if (!GpuSolver.Instance)
+            GpuSolver.Instance = Backend == FluidComputeBackend::CUDA ? CreateCudaAirSolver() : Backend == FluidComputeBackend::Metal ? CreateMetalAirSolver()
+                                                                                                                                      : CreateDX11AirSolver();
+        const Riemann2D::AirBoundaryData boundary = RigidBoundary.GetGpuData();
         if (GpuSolver.Instance && GpuSolver.Instance->Step(Settings, CellSize, Width, Height,
             deltaTime, projectOnly, RigidBoundary.Active() ? &boundary : nullptr, synchronizeOnly,
-            Density, U, V, PressureLevels.front().Pressure, BackendError)) return true;
-        if (BackendError.empty()) BackendError = "GPU backend creation failed";
+            Density, U, V, PressureLevels.front().Pressure, BackendError))
+            return true;
+        if (BackendError.empty())
+            BackendError = "GPU backend creation failed";
         Backend = FluidComputeBackend::CPU;
         GpuSolver.Instance.reset();
         return false;
@@ -537,21 +575,25 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::ProjectVelocity(float deltaTime)
     {
-        if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+        if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
+            return;
         ProjectionTimeStep = deltaTime;
-        if (RigidWorld) RigidBoundary.Update(RigidWorld, BoundsMinimum, CellSize, Width, Height);
+        if (RigidWorld)
+            RigidBoundary.Update(RigidWorld, BoundsMinimum, CellSize, Width, Height);
         if (!StepGpu(0.0f, true))
         {
             RigidBoundary.DisplaceDensity(Density);
             RigidBoundary.EnforceVelocity(U,V);
             ProjectVelocityCPU();
-            if (Width) RigidBoundary.Project(U,V,PressureLevels.front().Pressure);
+            if (Width)
+                RigidBoundary.Project(U, V, PressureLevels.front().Pressure);
         }
     }
 
     float AerodynamicsSimulation2D::ComputeMeanAbsoluteDivergence() const
     {
-        if (!Width) return 0.0f;
+        if (!Width)
+            return 0.0f;
         double sum = 0.0;
 #if defined(_OPENMP)
 #pragma omp parallel for if (Width * Height >= 32768) num_threads(4) schedule(static) reduction(+:sum)
@@ -579,24 +621,36 @@ namespace Riemann2D
         AerodynamicForceResult2D accumulated;
         bool valid = true;
         const Transform2& transform = body.GetTransform();
-        const auto sample = [&](const Vector2& localPoint, const Vector2& localNormal, float length)
+        struct SampleCallable
         {
-            const Vector2 offset = transform.TransformVector(localPoint);
-            const Vector2 normal = transform.TransformVector(localNormal);
-            const auto field = sampler(transform.Position + offset);
-            if (!std::isfinite(field.Pressure) || !std::isfinite(field.Density) ||
-                field.Density < 0.0f || !IsFinite(field.Velocity)) { valid = false; return; }
-            const Vector2 relative = field.Velocity - body.GetLinearVelocity() -
-                Cross(body.GetAngularVelocity(), offset);
-            const float incident = std::max(0.0f, -relative.Dot(normal));
-            const Vector2 pressure = -field.Pressure * length * normal;
-            const Vector2 drag = -0.5f * settings.DragCoefficient * field.Density *
-                incident * incident * length * normal;
-            accumulated.PressureForce += pressure;
-            accumulated.DragForce += drag;
-            accumulated.Torque += offset.Cross(pressure + drag);
-            ++accumulated.SampleCount;
+            const Transform2& transform;
+            const AerodynamicSurfaceSampler2D& sampler;
+            bool& valid;
+            const RigidBody2D& body;
+            const AerodynamicForceSettings2D& settings;
+            AerodynamicForceResult2D& accumulated;
+
+            void operator()(const Vector2& localPoint, const Vector2& localNormal, float length) const
+            {
+                const Vector2 offset = transform.TransformVector(localPoint);
+                const Vector2 normal = transform.TransformVector(localNormal);
+                const Riemann2D::AerodynamicSurfaceSample2D field = sampler(transform.Position + offset);
+                if (!std::isfinite(field.Pressure) || !std::isfinite(field.Density) ||
+                    field.Density < 0.0f || !IsFinite(field.Velocity))
+                    { valid = false; return; }
+                const Vector2 relative = field.Velocity - body.GetLinearVelocity() -
+                    Cross(body.GetAngularVelocity(), offset);
+                const float incident = std::max(0.0f, -relative.Dot(normal));
+                const Vector2 pressure = -field.Pressure * length * normal;
+                const Vector2 drag = -0.5f * settings.DragCoefficient * field.Density *
+                    incident * incident * length * normal;
+                accumulated.PressureForce += pressure;
+                accumulated.DragForce += drag;
+                accumulated.Torque += offset.Cross(pressure + drag);
+                ++accumulated.SampleCount;
+            }
         };
+        const SampleCallable sample{transform, sampler, valid, body, settings, accumulated};
         const Shape2& shape = body.GetShape();
         if (shape.GetType() == ShapeType2::Sphere2)
         {
@@ -611,7 +665,7 @@ namespace Riemann2D
         }
         else if (shape.GetType() == ShapeType2::Capsule2)
         {
-            const auto& capsule = static_cast<const Capsule2&>(shape);
+            const Riemann2D::Capsule2& capsule = static_cast<const Capsule2&>(shape);
             const float radius = capsule.GetRadius(), halfLength = capsule.GetHalfLength();
             const int count = std::max(4, settings.SurfaceSamples / 4);
             for (int i = 0; i < count; ++i)
@@ -635,7 +689,8 @@ namespace Riemann2D
             }
             else if (shape.GetType() == ShapeType2::Convex2)
                 vertices = static_cast<const Convex2&>(shape).GetVertices();
-            else return false;
+            else
+                return false;
             float perimeter = 0.0f;
             for (std::size_t i = 0; i < vertices.size(); ++i)
                 perimeter += (vertices[(i + 1) % vertices.size()] - vertices[i]).Length();
@@ -650,7 +705,8 @@ namespace Riemann2D
             }
         }
         accumulated.Force = accumulated.PressureForce + accumulated.DragForce;
-        if (!valid || !IsFinite(accumulated.Force) || !std::isfinite(accumulated.Torque)) return false;
+        if (!valid || !IsFinite(accumulated.Force) || !std::isfinite(accumulated.Torque))
+            return false;
         const float acceleration = accumulated.Force.Length() * body.GetInverseMass();
         const float angularAcceleration = std::abs(accumulated.Torque) * body.GetInverseInertia();
         if (acceleration > settings.MaximumLinearAcceleration)
@@ -669,7 +725,11 @@ namespace Riemann2D
     bool AerodynamicsSimulation2D::EvaluateBodyForce(const RigidBody2D& body,
                                                      AerodynamicForceResult2D& result) const
     {
-        if (!Width) { result = {}; return false; }
+        if (!Width)
+        {
+            result = {};
+            return false;
+        }
         return EvaluateSurfaceForce(body, [this](const Vector2& position)
         {
             if (position.X < BoundsMinimum.X || position.X > BoundsMaximum.X ||
@@ -682,11 +742,13 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::ApplyRigidBodyForces()
     {
-        if (!RigidWorld) return;
-        for (const auto& body : RigidWorld->GetBodies())
+        if (!RigidWorld)
+            return;
+        for (const std::unique_ptr<Riemann2D::RigidBody2D>& body : RigidWorld->GetBodies())
         {
             AerodynamicForceResult2D result;
-            if (!EvaluateBodyForce(*body, result)) continue;
+            if (!EvaluateBodyForce(*body, result))
+                continue;
             body->ApplyForce(result.Force);
             body->ApplyTorque(result.Torque);
         }
@@ -706,17 +768,21 @@ namespace Riemann2D
                                    int width, int height)
     {
         Width = width; Height = height; CellSize = cellSize; SolidCount = 0;
-        if (!world || !width || world->GetBodies().empty()) { Solid.clear(); return; }
+        if (!world || !width || world->GetBodies().empty())
+        {
+            Solid.clear();
+            return;
+        }
         const int count = width * height;
         Solid.assign(count, -1); NearestFluid.assign(count, -1);
         BlockU.assign((width + 1) * height, -1); BlockV.assign(width * (height + 1), -1);
         VelocityU.assign(BlockU.size(), 0); VelocityV.assign(BlockV.size(), 0);
-        const auto& bodies = world->GetBodies();
+        const std::vector<std::unique_ptr<Riemann2D::RigidBody2D>>& bodies = world->GetBodies();
         // Reserve a full cell diagonal so interpolated density cannot enter the shape.
         const float padding = cellSize.Length();
         for (std::size_t b = 0; b < bodies.size(); ++b)
         {
-            const auto bounds = bodies[b]->GetShape().ComputeAABB(bodies[b]->GetTransform());
+            const Riemann2D::AxisAlignedBox2 bounds = bodies[b]->GetShape().ComputeAABB(bodies[b]->GetTransform());
             const int x0 = std::max(0, static_cast<int>(std::floor((bounds.Minimum.X-padding-minimum.X)/cellSize.X)));
             const int y0 = std::max(0, static_cast<int>(std::floor((bounds.Minimum.Y-padding-minimum.Y)/cellSize.Y)));
             const int x1 = std::min(width-1, static_cast<int>(std::ceil((bounds.Maximum.X+padding-minimum.X)/cellSize.X)));
@@ -725,30 +791,46 @@ namespace Riemann2D
                 for (int x = x0; x <= x1; ++x)
                 {
                     const Vector2 p = minimum + Vector2{(x + 0.5f) * cellSize.X, (y + 0.5f) * cellSize.Y};
-                    if (Contains(*bodies[b], p, padding)) Solid[y * width + x] = static_cast<int>(b);
+                    if (Contains(*bodies[b], p, padding))
+                        Solid[y * width + x] = static_cast<int>(b);
                 }
         }
         std::vector<int> queue;
         for (int i = 0; i < count; ++i)
         {
-            if (Solid[i] < 0) { NearestFluid[i] = i; continue; }
+            if (Solid[i] < 0)
+            {
+                NearestFluid[i] = i;
+                continue;
+            }
             ++SolidCount;
         }
-        if (!Active()) return;
+        if (!Active())
+            return;
         for (int i = 0; i < count; ++i)
         {
-            if (Solid[i] < 0) continue;
+            if (Solid[i] < 0)
+                continue;
             const int x = i % width, y = i / width;
             for (const int n : {x > 0 ? i - 1 : i, x + 1 < width ? i + 1 : i,
                                y > 0 ? i - width : i, y + 1 < height ? i + width : i})
-                if (Solid[n] < 0) { NearestFluid[i] = n; queue.push_back(i); break; }
+                if (Solid[n] < 0)
+                {
+                    NearestFluid[i] = n;
+                    queue.push_back(i);
+                    break;
+                }
         }
         for (std::size_t q = 0; q < queue.size(); ++q)
         {
             const int i = queue[q], x = i % width, y = i / width;
             for (const int n : {x > 0 ? i - 1 : i, x + 1 < width ? i + 1 : i,
                                y > 0 ? i - width : i, y + 1 < height ? i + width : i})
-                if (NearestFluid[n] < 0) { NearestFluid[n] = NearestFluid[i]; queue.push_back(n); }
+                if (NearestFluid[n] < 0)
+                {
+                    NearestFluid[n] = NearestFluid[i];
+                    queue.push_back(n);
+                }
         }
         // Geometry-only gather lists let every GPU thread own one output cell.
         DisplacementHead.assign(count,-1); DisplacementNext.assign(count,-1);
@@ -759,16 +841,23 @@ namespace Riemann2D
                 DisplacementNext[i] = DisplacementHead[target];
                 DisplacementHead[target] = i;
             }
-        const auto velocity = [&](int b, Vector2 p)
+        struct VelocityCallable
         {
-            return bodies[b]->GetLinearVelocity() + Cross(bodies[b]->GetAngularVelocity(),
-                p - bodies[b]->GetTransform().Position);
+            const std::vector<std::unique_ptr<Riemann2D::RigidBody2D>>& bodies;
+
+            Vector2 operator()(int b, Vector2 p) const
+            {
+                return bodies[b]->GetLinearVelocity() + Cross(bodies[b]->GetAngularVelocity(),
+                    p - bodies[b]->GetTransform().Position);
+            }
         };
+        const VelocityCallable velocity{bodies};
         for (int y = 0; y < height; ++y)
             for (int x = 1; x < width; ++x)
             {
                 const int b = std::max(Solid[y * width + x - 1], Solid[y * width + x]);
-                if (b < 0) continue;
+                if (b < 0)
+                    continue;
                 const int i = y * (width + 1) + x; BlockU[i] = b;
                 VelocityU[i] = velocity(b, minimum + Vector2{x * cellSize.X, (y + 0.5f) * cellSize.Y}).X;
             }
@@ -776,7 +865,8 @@ namespace Riemann2D
             for (int x = 0; x < width; ++x)
             {
                 const int b = std::max(Solid[(y - 1) * width + x], Solid[y * width + x]);
-                if (b < 0) continue;
+                if (b < 0)
+                    continue;
                 const int i = y * width + x; BlockV[i] = b;
                 VelocityV[i] = velocity(b, minimum + Vector2{(x + 0.5f) * cellSize.X, y * cellSize.Y}).Y;
             }
@@ -784,34 +874,47 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::RigidBoundaryState::DisplaceDensity(std::vector<float>& density) const
     {
-        if (!Active()) return;
+        if (!Active())
+            return;
         for (std::size_t i = 0; i < density.size(); ++i)
             if (Solid[i] >= 0)
             {
-                if (NearestFluid[i] >= 0) density[NearestFluid[i]] += density[i];
+                if (NearestFluid[i] >= 0)
+                    density[NearestFluid[i]] += density[i];
                 density[i] = 0;
             }
     }
 
     void AerodynamicsSimulation2D::RigidBoundaryState::EnforceVelocity(std::vector<float>& u, std::vector<float>& v) const
     {
-        if (!Active()) return;
-        for (std::size_t i = 0; i < u.size(); ++i) if (BlockU[i] >= 0) u[i] = VelocityU[i];
-        for (std::size_t i = 0; i < v.size(); ++i) if (BlockV[i] >= 0) v[i] = VelocityV[i];
+        if (!Active())
+            return;
+        for (std::size_t i = 0; i < u.size(); ++i)
+            if (BlockU[i] >= 0)
+                u[i] = VelocityU[i];
+        for (std::size_t i = 0; i < v.size(); ++i)
+            if (BlockV[i] >= 0)
+                v[i] = VelocityV[i];
     }
 
     float AerodynamicsSimulation2D::RigidBoundaryState::MaximumBoundaryError(const std::vector<float>& u, const std::vector<float>& v) const
     {
         float error = 0;
-        if (!Active()) return error;
-        for (std::size_t i = 0; i < u.size(); ++i) if (BlockU[i] >= 0) error = std::max(error, std::abs(u[i] - VelocityU[i]));
-        for (std::size_t i = 0; i < v.size(); ++i) if (BlockV[i] >= 0) error = std::max(error, std::abs(v[i] - VelocityV[i]));
+        if (!Active())
+            return error;
+        for (std::size_t i = 0; i < u.size(); ++i)
+            if (BlockU[i] >= 0)
+                error = std::max(error, std::abs(u[i] - VelocityU[i]));
+        for (std::size_t i = 0; i < v.size(); ++i)
+            if (BlockV[i] >= 0)
+                error = std::max(error, std::abs(v[i] - VelocityV[i]));
         return error;
     }
 
     void AerodynamicsSimulation2D::RigidBoundaryState::Project(std::vector<float>& u, std::vector<float>& v, std::vector<float>& pressure)
     {
-        if (!Active()) return;
+        if (!Active())
+            return;
         EnforceVelocity(u,v);
         const int count = Width * Height;
         const double wx = 1.0 / (CellSize.X * CellSize.X), wy = 1.0 / (CellSize.Y * CellSize.Y);
@@ -820,11 +923,13 @@ namespace Riemann2D
         RightWeight.assign(count,0); UpWeight.assign(count,0); Factor.assign(count,0); Forward.assign(count,0);
         for (int i = 0; i < count; ++i)
         {
-            if (Solid[i] >= 0) continue;
+            if (Solid[i] >= 0)
+                continue;
             const int x = i % Width, y = i / Width;
             Diagonal[i] = wx * ((x > 0 && Solid[i-1] < 0) + (x+1 < Width && Solid[i+1] < 0)) +
                 wy * ((y > 0 && Solid[i-Width] < 0) + (y+1 < Height && Solid[i+Width] < 0));
-            if (Diagonal[i] == 0) continue;
+            if (Diagonal[i] == 0)
+                continue;
             Residual[i] = -(u[y*(Width+1)+x+1]-u[y*(Width+1)+x])/CellSize.X -
                 (v[(y+1)*Width+x]-v[y*Width+x])/CellSize.Y;
             RightWeight[i] = x+1 < Width && Solid[i+1] < 0 ? wx : 0;
@@ -837,7 +942,8 @@ namespace Riemann2D
             for (int x = 0; x < Width; ++x)
             {
                 const int i = y*Width+x;
-                if (Diagonal[i] == 0) continue;
+                if (Diagonal[i] == 0)
+                    continue;
                 double e = Diagonal[i];
                 if (x > 0)
                 {
@@ -849,33 +955,46 @@ namespace Riemann2D
                     const double down = UpWeight[i-Width], f = Factor[i-Width];
                     e -= (down*down + 0.97*down*RightWeight[i-Width])*f*f;
                 }
-                if (e < 0.25*Diagonal[i]) e = Diagonal[i];
+                if (e < 0.25 * Diagonal[i])
+                    e = Diagonal[i];
                 Factor[i] = 1.0/std::sqrt(e);
             }
-        const auto precondition = [&]
+        struct PreconditionCallable
         {
-            for (int y = 0; y < Height; ++y)
-                for (int x = 0; x < Width; ++x)
-                {
-                    const int i = y*Width+x;
-                    double value = Residual[i];
-                    if (x > 0) value += RightWeight[i-1]*Factor[i-1]*Forward[i-1];
-                    if (y > 0) value += UpWeight[i-Width]*Factor[i-Width]*Forward[i-Width];
-                    Forward[i] = value*Factor[i];
-                }
-            for (int y = Height-1; y >= 0; --y)
-                for (int x = Width-1; x >= 0; --x)
-                {
-                    const int i = y*Width+x;
-                    double value = Forward[i];
-                    if (x+1 < Width) value += RightWeight[i]*Factor[i]*Preconditioned[i+1];
-                    if (y+1 < Height) value += UpWeight[i]*Factor[i]*Preconditioned[i+Width];
-                    Preconditioned[i] = value*Factor[i];
-                }
+            RigidBoundaryState* capturedOwner;
+
+            void operator()() const
+            {
+                for (int y = 0; y < capturedOwner->Height; ++y)
+                    for (int x = 0; x < capturedOwner->Width; ++x)
+                    {
+                        const int i = y*capturedOwner->Width+x;
+                        double value = capturedOwner->Residual[i];
+                        if (x > 0)
+                            value += capturedOwner->RightWeight[i - 1] * capturedOwner->Factor[i - 1] * capturedOwner->Forward[i - 1];
+                        if (y > 0)
+                            value += capturedOwner->UpWeight[i - capturedOwner->Width] * capturedOwner->Factor[i - capturedOwner->Width] * capturedOwner->Forward[i - capturedOwner->Width];
+                        capturedOwner->Forward[i] = value*capturedOwner->Factor[i];
+                    }
+                for (int y = capturedOwner->Height-1; y >= 0; --y)
+                    for (int x = capturedOwner->Width-1; x >= 0; --x)
+                    {
+                        const int i = y*capturedOwner->Width+x;
+                        double value = capturedOwner->Forward[i];
+                        if (x + 1 < capturedOwner->Width)
+                            value += capturedOwner->RightWeight[i] * capturedOwner->Factor[i] * capturedOwner->Preconditioned[i + 1];
+                        if (y + 1 < capturedOwner->Height)
+                            value += capturedOwner->UpWeight[i] * capturedOwner->Factor[i] * capturedOwner->Preconditioned[i + capturedOwner->Width];
+                        capturedOwner->Preconditioned[i] = value*capturedOwner->Factor[i];
+                    }
+            }
         };
+        const PreconditionCallable precondition{this};
         // Remove roundoff in the closed-domain Neumann compatibility condition.
         const double mean = std::accumulate(Residual.begin(),Residual.end(),0.0)/std::max(1,count-SolidCount);
-        for (int i = 0; i < count; ++i) if (Diagonal[i] > 0) Residual[i] -= mean;
+        for (int i = 0; i < count; ++i)
+            if (Diagonal[i] > 0)
+                Residual[i] -= mean;
         precondition(); Direction = Preconditioned;
         double rz = std::inner_product(Residual.begin(), Residual.end(), Preconditioned.begin(), 0.0);
         const double tolerance = std::max(1.e-18, rz * 1.e-10);
@@ -885,13 +1004,18 @@ namespace Riemann2D
                 for (int x = 0; x < Width; ++x)
                 {
                 const int i = y*Width+x;
-                if (Diagonal[i] == 0) { Product[i] = 0; continue; }
+                if (Diagonal[i] == 0)
+                {
+                    Product[i] = 0;
+                    continue;
+                }
                 Product[i] = Diagonal[i]*Direction[i] -
                     (x > 0 ? RightWeight[i-1]*Direction[i-1] : 0) - (x+1 < Width ? RightWeight[i]*Direction[i+1] : 0) -
                     (y > 0 ? UpWeight[i-Width]*Direction[i-Width] : 0) - (y+1 < Height ? UpWeight[i]*Direction[i+Width] : 0);
             }
             const double denominator = std::inner_product(Direction.begin(), Direction.end(), Product.begin(), 0.0);
-            if (denominator <= 1.e-30) break;
+            if (denominator <= 1.e-30)
+                break;
             const double alpha = rz / denominator;
             for (int i = 0; i < count; ++i)
             {
@@ -900,7 +1024,8 @@ namespace Riemann2D
             precondition();
             const double next = std::inner_product(Residual.begin(), Residual.end(), Preconditioned.begin(), 0.0);
             const double beta = next / rz;
-            for (int i = 0; i < count; ++i) Direction[i] = Preconditioned[i] + beta * Direction[i];
+            for (int i = 0; i < count; ++i)
+                Direction[i] = Preconditioned[i] + beta * Direction[i];
             rz = next;
         }
         for (int y = 0; y < Height; ++y)
@@ -911,7 +1036,8 @@ namespace Riemann2D
             for (int x = 0; x < Width; ++x)
                 if (BlockV[y*Width+x] < 0)
                     v[y*Width+x] -= static_cast<float>((Correction[y*Width+x]-Correction[(y-1)*Width+x])/CellSize.Y);
-        for (int i = 0; i < count; ++i) pressure[i] += static_cast<float>(Correction[i]);
+        for (int i = 0; i < count; ++i)
+            pressure[i] += static_cast<float>(Correction[i]);
         EnforceVelocity(u,v);
     }
 
@@ -922,14 +1048,16 @@ namespace Riemann2D
 
     Vector2 AerodynamicsSimulation2D::RigidBoundaryState::ClipTrace(Vector2 start, Vector2 end) const
     {
-        if (!Active()) return end;
+        if (!Active())
+            return end;
         const Vector2 delta = end-start;
         const int steps = std::max(1, static_cast<int>(std::ceil(std::max(std::abs(delta.X),std::abs(delta.Y))*3)));
         Vector2 previous = start;
         for (int i = 1; i <= steps; ++i)
         {
             const Vector2 p = start + (static_cast<float>(i)/steps)*delta;
-            if (IsSolid(static_cast<int>(std::floor(p.X+0.5f)),static_cast<int>(std::floor(p.Y+0.5f)))) return previous;
+            if (IsSolid(static_cast<int>(std::floor(p.X + 0.5f)), static_cast<int>(std::floor(p.Y + 0.5f))))
+                return previous;
             previous = p;
         }
         return end;
@@ -937,7 +1065,10 @@ namespace Riemann2D
 
     void AerodynamicsSimulation2D::RigidBoundaryState::RemoveInteriorDensity(std::vector<float>& density) const
     {
-        if (!Active()) return;
-        for (std::size_t i = 0; i < density.size(); ++i) if (Solid[i] >= 0) density[i] = 0;
+        if (!Active())
+            return;
+        for (std::size_t i = 0; i < density.size(); ++i)
+            if (Solid[i] >= 0)
+                density[i] = 0;
     }
 }

@@ -18,7 +18,8 @@ namespace Riemann2D
         {
             CellSize = std::max(cellSize, 1.0e-4f);
             std::size_t capacity = 16;
-            while (capacity < particles.size() * 2) capacity *= 2;
+            while (capacity < particles.size() * 2)
+                capacity *= 2;
             Mask = capacity - 1;
             Offsets.assign(capacity + 1, 0);
             Cells.resize(particles.size());
@@ -28,7 +29,8 @@ namespace Riemann2D
                 Cells[i] = Cell(particles[i].Position);
                 ++Offsets[Hash(Cells[i].X, Cells[i].Y) + 1];
             }
-            for (std::size_t i = 1; i < Offsets.size(); ++i) Offsets[i] += Offsets[i - 1];
+            for (std::size_t i = 1; i < Offsets.size(); ++i)
+                Offsets[i] += Offsets[i - 1];
             Cursors = Offsets;
             for (std::size_t i = 0; i < particles.size(); ++i)
                 Indices[Cursors[Hash(Cells[i].X, Cells[i].Y)]++] = i;
@@ -37,7 +39,8 @@ namespace Riemann2D
         template<class Visitor>
         void Query(const Vector2& position, float radius, Visitor visitor) const
         {
-            if (Indices.empty()) return;
+            if (Indices.empty())
+                return;
             const Coordinate low = Cell(position - Vector2{radius, radius});
             const Coordinate high = Cell(position + Vector2{radius, radius});
             for (int y = low.Y; y <= high.Y; ++y)
@@ -47,7 +50,8 @@ namespace Riemann2D
                     for (std::size_t entry = Offsets[bucket]; entry < Offsets[bucket + 1]; ++entry)
                     {
                         const std::size_t index = Indices[entry];
-                        if (Cells[index].X == x && Cells[index].Y == y) visitor(index);
+                        if (Cells[index].X == x && Cells[index].Y == y)
+                            visitor(index);
                     }
                 }
         }

@@ -123,13 +123,21 @@ namespace Riemann2D
         }
         if (backend >= ContinuumBackend::CUDA)
         {
-            const auto fluidBackend = backend == ContinuumBackend::CUDA ? FluidComputeBackend::CUDA
+            const Riemann2D::FluidComputeBackend fluidBackend = backend == ContinuumBackend::CUDA ? FluidComputeBackend::CUDA
                 : backend == ContinuumBackend::Metal ? FluidComputeBackend::Metal : FluidComputeBackend::ComputeShader;
-            const auto& availability = GetOperatorAvailability(GpuOperator::Snow, fluidBackend);
-            if (!availability.Available) { BackendError = availability.Message; return false; }
+            const Riemann2D::OperatorAvailability& availability = GetOperatorAvailability(GpuOperator::Snow, fluidBackend);
+            if (!availability.Available)
+            {
+                BackendError = availability.Message;
+                return false;
+            }
             GpuSolver = backend == ContinuumBackend::CUDA ? CreateCudaSnowSolver2D()
                 : backend == ContinuumBackend::Metal ? CreateMetalSnowSolver2D() : CreateDX11SnowSolver2D();
-            if (!GpuSolver) { BackendError = "GPU deformation support was not built"; return false; }
+            if (!GpuSolver)
+            {
+                BackendError = "GPU deformation support was not built";
+                return false;
+            }
             Backend = backend;
             return true;
         }
@@ -140,7 +148,7 @@ namespace Riemann2D
 
     void SnowSimulation2D::ValidateSettings() const
     {
-        const auto& m = Settings.Material;
+        const Riemann2D::Continuum::Material2D& m = Settings.Material;
         const Vector2 span = Settings.BoundsMaximum - Settings.BoundsMinimum;
         if (!std::isfinite(Settings.CellSize) || Settings.CellSize <= 0 ||
             !std::isfinite(span.X + span.Y) || span.X < 6 * Settings.CellSize || span.Y < 6 * Settings.CellSize ||
@@ -220,11 +228,14 @@ namespace Riemann2D
 
     void SnowSimulation2D::UpdateSurfaceTarget()
     {
-        if (!FollowSurface || !Capsule.Enabled) return;
+        if (!FollowSurface || !Capsule.Enabled)
+            return;
         const float travel = CapsuleTarget - Capsule.Center.X;
-        if (std::fabs(travel) < 0.02f) return;
+        if (std::fabs(travel) < 0.02f)
+            return;
         const int direction = travel > 0 ? 1 : -1;
-        if (direction == SurfaceDirection && std::fabs(Capsule.Center.X - SurfaceSampleX) < 0.5f * Settings.CellSize) return;
+        if (direction == SurfaceDirection && std::fabs(Capsule.Center.X - SurfaceSampleX) < 0.5f * Settings.CellSize)
+            return;
         SurfaceSampleX = Capsule.Center.X;
         SurfaceDirection = direction;
         const float probe = Capsule.Center.X + direction * (Capsule.Radius + 2 * Settings.CellSize);
@@ -232,7 +243,8 @@ namespace Riemann2D
         for (const SnowParticle2D& p : Particles)
             if (std::fabs(p.Position.X - probe) < Settings.CellSize && std::fabs(p.Velocity.Y) < 1.5f)
                 heights.push_back(p.Position.Y);
-        if (heights.size() < 4) return;
+        if (heights.size() < 4)
+            return;
         // Reject isolated airborne grains. Resample only as the tool advances, so idle contact cannot drill down.
         const size_t index = (heights.size() - 1) * 97 / 100;
         std::nth_element(heights.begin(), heights.begin() + index, heights.end());
@@ -248,14 +260,23 @@ namespace Riemann2D
         const Vector2 high = Settings.BoundsMaximum - 2 * Settings.CellSize;
         minimum = minimum.Max(low);
         maximum = maximum.Min(high);
-        if (minimum.X >= maximum.X || minimum.Y >= maximum.Y) return;
+        if (minimum.X >= maximum.X || minimum.Y >= maximum.Y)
+            return;
         if ((maximum.X - minimum.X) * (maximum.Y - minimum.Y) / (spacing * spacing) + Particles.size() > 1000000)
             throw std::invalid_argument("MPM particle count exceeds capacity");
         std::uint32_t seed = 0x9e3779b9u;
-        const auto jitter = [&]() {
-            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-            return (static_cast<float>(seed & 65535u) / 65535.0f - 0.5f) * 0.3f * spacing;
+        struct JitterCallable
+        {
+            std::uint32_t& seed;
+            float& spacing;
+
+            float operator()() const
+            {
+                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+                return (static_cast<float>(seed & 65535u) / 65535.0f - 0.5f) * 0.3f * spacing;
+            }
         };
+        const JitterCallable jitter{seed, spacing};
         for (float y = minimum.Y + 0.5f * spacing; y < maximum.Y; y += spacing)
             for (float x = minimum.X + 0.5f * spacing; x < maximum.X; x += spacing)
             {
@@ -272,15 +293,18 @@ namespace Riemann2D
 
     Vector2 SnowSimulation2D::Collide(Vector2 position, Vector2 velocity, float padding) const
     {
-        if (!Capsule.Enabled) return velocity;
+        if (!Capsule.Enabled)
+            return velocity;
         const Vector2 closest{Capsule.Center.X, Clamp(position.Y, Capsule.Center.Y - Capsule.HalfLength, Capsule.Center.Y + Capsule.HalfLength)};
         const Vector2 offset = position - closest;
         const float length = offset.Length();
-        if (length >= Capsule.Radius + padding) return velocity;
+        if (length >= Capsule.Radius + padding)
+            return velocity;
         const Vector2 normal = length > 1.e-6f ? offset / length : Vector2{1, 0};
         const Vector2 relative = velocity - Capsule.Velocity;
         const float incoming = relative.Dot(normal);
-        if (incoming >= 0) return velocity;
+        if (incoming >= 0)
+            return velocity;
         const Vector2 tangent = relative - normal * incoming;
         const float friction = std::max(0.0f, 1 - Capsule.Friction * (-incoming) / std::max(tangent.Length(), 1.e-6f));
         return Capsule.Velocity + tangent * friction;
@@ -326,21 +350,28 @@ namespace Riemann2D
             for (int x = 0; x < Width; ++x)
             {
                 GridNode& node = Grid[y * Width + x];
-                if (node.Mass <= 0) continue;
+                if (node.Mass <= 0)
+                    continue;
                 node.OldVelocity = node.Momentum / node.Mass;
                 Vector2 velocity = node.OldVelocity + (node.Force / node.Mass + Settings.Gravity) * dt;
                 const Vector2 position = Settings.BoundsMinimum + Vector2{static_cast<float>(x), static_cast<float>(y)} * dx;
-                if (x < 2 && velocity.X < 0) velocity.X = 0;
-                if (y < 2 && velocity.Y < 0) velocity.Y = 0;
-                if (position.X > Settings.BoundsMaximum.X - 2 * dx && velocity.X > 0) velocity.X = 0;
-                if (position.Y > Settings.BoundsMaximum.Y - 2 * dx && velocity.Y > 0) velocity.Y = 0;
+                if (x < 2 && velocity.X < 0)
+                    velocity.X = 0;
+                if (y < 2 && velocity.Y < 0)
+                    velocity.Y = 0;
+                if (position.X > Settings.BoundsMaximum.X - 2 * dx && velocity.X > 0)
+                    velocity.X = 0;
+                if (position.Y > Settings.BoundsMaximum.Y - 2 * dx && velocity.Y > 0)
+                    velocity.Y = 0;
                 node.Momentum = Collide(position, velocity, 0.25f * dx);
-                if (position.Y <= Settings.FixedBedHeight) node.Momentum = {};
+                if (position.Y <= Settings.FixedBedHeight)
+                    node.Momentum = {};
             }
         const float inverse = 1 / dx;
         for (SnowParticle2D& p : Particles)
         {
-            if (p.Fixed > 0.5f) continue;
+            if (p.Fixed > 0.5f)
+                continue;
             const Stencil stencil = MakeStencil(p, Settings, Width);
             Vector2 pic, change;
             Matrix2 gradient, affine;
@@ -359,8 +390,10 @@ namespace Riemann2D
             p.Position += pic * dt;
             const Vector2 low = Settings.BoundsMinimum + 1.5f * dx;
             const Vector2 high = Settings.BoundsMaximum - 1.5f * dx;
-            if (p.Position.X < low.X || p.Position.X > high.X) p.Velocity.X = 0;
-            if (p.Position.Y < low.Y || p.Position.Y > high.Y) p.Velocity.Y = 0;
+            if (p.Position.X < low.X || p.Position.X > high.X)
+                p.Velocity.X = 0;
+            if (p.Position.Y < low.Y || p.Position.Y > high.Y)
+                p.Velocity.Y = 0;
             p.Position = p.Position.Max(low).Min(high);
             p.Velocity = Collide(p.Position, p.Velocity, 0);
             if (Capsule.Enabled)
@@ -392,16 +425,18 @@ namespace Riemann2D
 
     void SnowSimulation2D::Step(float deltaTime)
     {
-        if (!std::isfinite(deltaTime) || deltaTime < 0) throw std::invalid_argument("Invalid MPM time step");
+        if (!std::isfinite(deltaTime) || deltaTime < 0)
+            throw std::invalid_argument("Invalid MPM time step");
         PrepareGrid();
         if (!std::isfinite(CapsuleTarget + Capsule.Center.X + Capsule.Center.Y + Capsule.Radius + Capsule.HalfLength + Capsule.Friction) ||
             Capsule.Radius <= 0 || Capsule.HalfLength < 0 || Capsule.Friction < 0)
             throw std::invalid_argument("Invalid MPM capsule");
         Statistics.Substeps = 0;
         Statistics.SimulatedTime = 0;
-        const auto start = std::chrono::steady_clock::now();
+        const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
         PendingTime = std::min(PendingTime + deltaTime, 0.25f);
-        if (Particles.empty()) PendingTime = 0;
+        if (Particles.empty())
+            PendingTime = 0;
         while (PendingTime > 1.e-7f && Statistics.Substeps < Settings.MaximumSubsteps && !Particles.empty())
         {
             GatherStatistics();
@@ -421,21 +456,26 @@ namespace Riemann2D
             Capsule.Center += Capsule.Velocity * dt;
             if (Backend != ContinuumBackend::CPU && Backend != ContinuumBackend::SIMD)
             {
-                if (!GpuSolver) GpuSolver = Backend == ContinuumBackend::CUDA ? CreateCudaSnowSolver2D() : Backend == ContinuumBackend::Metal ? CreateMetalSnowSolver2D() : CreateDX11SnowSolver2D();
+                if (!GpuSolver)
+                    GpuSolver = Backend == ContinuumBackend::CUDA ? CreateCudaSnowSolver2D() : Backend == ContinuumBackend::Metal ? CreateMetalSnowSolver2D()
+                                                                                                                                  : CreateDX11SnowSolver2D();
                 if (!GpuSolver || !GpuSolver->Step(Settings, Capsule, dt, Particles, BackendError))
                 {
-                    if (BackendError.empty()) BackendError = "Continuum GPU solver creation failed";
+                    if (BackendError.empty())
+                        BackendError = "Continuum GPU solver creation failed";
                     Backend = ContinuumBackend::CPU;
                     GpuSolver.reset();
                     StepCpu(dt, false);
                 }
             }
-            else StepCpu(dt, Backend == ContinuumBackend::SIMD);
+            else
+                StepCpu(dt, Backend == ContinuumBackend::SIMD);
             PendingTime -= dt;
             ++Statistics.Substeps;
             Statistics.SimulatedTime += dt;
             if (Settings.FrameBudgetMilliseconds > 0 && std::chrono::duration<float, std::milli>(
-                std::chrono::steady_clock::now() - start).count() >= Settings.FrameBudgetMilliseconds) break;
+                std::chrono::steady_clock::now() - start).count() >= Settings.FrameBudgetMilliseconds)
+                break;
         }
         Statistics.PendingTime = PendingTime;
         Statistics.TimeLimited = PendingTime > 1.e-5f;

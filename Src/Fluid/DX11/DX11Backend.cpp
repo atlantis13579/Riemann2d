@@ -10,7 +10,7 @@ namespace Riemann2D
             ComputeShaderBackendInfo Result;
             try
             {
-                const auto& Native = DX11Compute::QueryBackendInfo();
+                const Riemann2D::DX11Compute::BackendInfo& Native = DX11Compute::QueryBackendInfo();
                 Result.Available = Native.Available;
                 Result.API = Native.API;
                 Result.DeviceName = Native.DeviceName;

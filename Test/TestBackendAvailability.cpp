@@ -9,24 +9,24 @@ using namespace Riemann2D;
 
 R2_TEST("Build and device queries gate compiled operators without running solvers")
 {
-    const auto start = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     ProbeGpuOperators();
     std::printf("Build/device checks completed: %.3f ms\n", std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - start).count());
-    for (auto backend : {FluidComputeBackend::CPU, FluidComputeBackend::CUDA, FluidComputeBackend::ComputeShader,
+    for (Riemann2D::FluidComputeBackend backend : {FluidComputeBackend::CPU, FluidComputeBackend::CUDA, FluidComputeBackend::ComputeShader,
                          FluidComputeBackend::Metal})
     {
         FluidSimulation2D liquid;
         AerodynamicsSimulation2D air;
-        const auto &liquidInfo = GetOperatorAvailability(GpuOperator::Liquid, backend);
-        const auto &airInfo = GetOperatorAvailability(GpuOperator::Air, backend);
+        const Riemann2D::OperatorAvailability &liquidInfo = GetOperatorAvailability(GpuOperator::Liquid, backend);
+        const Riemann2D::OperatorAvailability &airInfo = GetOperatorAvailability(GpuOperator::Air, backend);
         const bool deviceAvailable = backend == FluidComputeBackend::CPU ? true
             : backend == FluidComputeBackend::CUDA ? GetCudaBackendInfo().Available
             : backend == FluidComputeBackend::ComputeShader ? GetComputeShaderBackendInfo().Available
             : GetMetalBackendInfo().Available;
         R2_REQUIRE(liquidInfo.Available == deviceAvailable);
         R2_REQUIRE(airInfo.Available == deviceAvailable);
-        for (auto operation : {GpuOperator::Liquid, GpuOperator::Air, GpuOperator::Snow})
+        for (Riemann2D::GpuOperator operation : {GpuOperator::Liquid, GpuOperator::Air, GpuOperator::Snow})
             R2_REQUIRE(GetOperatorAvailability(operation, backend).Available == deviceAvailable);
         R2_REQUIRE(liquid.SetBackend(backend) == liquidInfo.Available);
         R2_REQUIRE(air.SetBackend(backend) == airInfo.Available);
@@ -35,7 +35,7 @@ R2_TEST("Build and device queries gate compiled operators without running solver
         if (!airInfo.Available)
             R2_REQUIRE(air.GetBackend() == FluidComputeBackend::CPU);
         SnowSimulation2D snow;
-        const auto snowBackend = backend == FluidComputeBackend::CPU     ? ContinuumBackend::CPU
+        const Riemann2D::ContinuumBackend snowBackend = backend == FluidComputeBackend::CPU     ? ContinuumBackend::CPU
                                  : backend == FluidComputeBackend::CUDA  ? ContinuumBackend::CUDA
                                  : backend == FluidComputeBackend::Metal ? ContinuumBackend::Metal
                                                                          : ContinuumBackend::ComputeShader;

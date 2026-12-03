@@ -51,7 +51,8 @@ namespace Riemann2D
 
     void RopeSimulation2D::PinParticle(int index, const Vector2& position)
     {
-        if (index < 0 || index >= static_cast<int>(Particles.size())) return;
+        if (index < 0 || index >= static_cast<int>(Particles.size()))
+            return;
         RopeParticle2D& particle = Particles[static_cast<std::size_t>(index)];
         particle.Position = position;
         particle.PreviousPosition = position;
@@ -61,7 +62,8 @@ namespace Riemann2D
 
     void RopeSimulation2D::SetParticlePosition(int index, const Vector2& position)
     {
-        if (index < 0 || index >= static_cast<int>(Particles.size())) return;
+        if (index < 0 || index >= static_cast<int>(Particles.size()))
+            return;
         RopeParticle2D& particle = Particles[static_cast<std::size_t>(index)];
         particle.Position = position;
         if (particle.InverseMass <= 0.0f)
@@ -80,7 +82,8 @@ namespace Riemann2D
         const Vector2 delta = b.Position - a.Position;
         const float length = delta.Length();
         const float inverseMass = a.InverseMass + b.InverseMass;
-        if (length <= Epsilon || inverseMass <= Epsilon) return;
+        if (length <= Epsilon || inverseMass <= Epsilon)
+            return;
         const float alpha = std::max(compliance, 0.0f) * inverseDeltaTimeSquared;
         const float deltaLambda = -(length - restLength + alpha * lambda) / (inverseMass + alpha);
         lambda += deltaLambda;
@@ -91,7 +94,8 @@ namespace Riemann2D
 
     void RopeSimulation2D::Step(float deltaTime)
     {
-        if (Particles.size() < 2 || deltaTime <= 0.0f) return;
+        if (Particles.size() < 2 || deltaTime <= 0.0f)
+            return;
         deltaTime = std::min(deltaTime, 1.0f / 30.0f);
         const float damping = std::exp(-std::max(Settings.Damping, 0.0f) * deltaTime);
         for (RopeParticle2D& particle : Particles)

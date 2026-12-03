@@ -84,7 +84,8 @@ namespace Riemann2D::Render
         const float bottom = top + 28.0f;
         const bool hovered = enabled && IsHovered(left, top, right, bottom);
         Color color = selected ? Color{0.15f, 0.42f, 0.7f, 1.0f} : Color{0.11f, 0.13f, 0.18f, 1.0f};
-        if (!enabled) color = {0.12f, 0.12f, 0.12f, 1.0f};
+        if (!enabled)
+            color = {0.12f, 0.12f, 0.12f, 1.0f};
         if (hovered)
         {
             color = selected ? Color{0.2f, 0.5f, 0.8f, 1.0f} : Color{0.18f, 0.21f, 0.29f, 1.0f};
@@ -155,7 +156,7 @@ namespace Riemann2D::Render
     {
         for (char character : text)
         {
-            const auto& columns = FindGlyph(character);
+            const std::array<unsigned char, 5>& columns = FindGlyph(character);
             for (int column = 0; column < 5; ++column)
             {
                 for (int row = 0; row < 6; ++row)

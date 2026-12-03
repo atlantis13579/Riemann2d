@@ -34,9 +34,9 @@ namespace Riemann2D
         desc.Shape = std::make_shared<Box2>(settings.HalfExtent);
         desc.GravityScale = 0.0f;
         desc.LinearDamping = desc.Friction = desc.Restitution = 0.0f;
-        auto body = std::make_unique<RigidBody2D>(desc);
+        std::unique_ptr<Riemann2D::RigidBody2D> body = std::make_unique<RigidBody2D>(desc);
         body->InverseInertia = 0.0f;
-        auto robot = std::unique_ptr<RobotController2D>(new RobotController2D(*body, settings.SlopeLimitCosine));
+        std::unique_ptr<Riemann2D::RobotController2D> robot = std::unique_ptr<RobotController2D>(new RobotController2D(*body, settings.SlopeLimitCosine));
         Robots.reserve(Robots.size() + 1);
         Bodies.push_back(std::move(body));
         Robots.push_back(std::move(robot));
@@ -56,7 +56,8 @@ namespace Riemann2D
             {
                 return candidate.get() == constraint;
             });
-        if (found == Constraints.end()) return false;
+        if (found == Constraints.end())
+            return false;
         Constraints.erase(found);
         return true;
     }
@@ -84,13 +85,15 @@ namespace Riemann2D
         }
         deltaTime = std::min(deltaTime, 1.0f / 20.0f);
         const float gravityHalfStep = 0.5f * Settings.Gravity.Y * deltaTime;
-        for (auto& robot : Robots) robot->BeginStep(gravityHalfStep);
+        for (std::unique_ptr<Riemann2D::RobotController2D> &robot : Robots)
+            robot->BeginStep(gravityHalfStep);
         for (const std::unique_ptr<ForceField2D>& field : ForceFields)
         {
             field->Update(deltaTime);
             for (const std::unique_ptr<RigidBody2D>& body : Bodies)
             {
-                if (body->Type == BodyType2D::Dynamic) field->ApplyForce(*body);
+                if (body->Type == BodyType2D::Dynamic)
+                    field->ApplyForce(*body);
             }
         }
         for (const std::unique_ptr<RigidBody2D>& body : Bodies)
@@ -140,8 +143,10 @@ namespace Riemann2D
             }
         }
         // With no position pass, the current contacts still describe the pre-drift poses.
-        if (!Robots.empty() && Settings.PositionIterations <= 0) FindContacts();
-        for (auto& robot : Robots) robot->FinishStep(gravityHalfStep, Contacts);
+        if (!Robots.empty() && Settings.PositionIterations <= 0)
+            FindContacts();
+        for (std::unique_ptr<Riemann2D::RobotController2D> &robot : Robots)
+            robot->FinishStep(gravityHalfStep, Contacts);
     }
 
     void PhysicsWorld2D::FindContacts()
@@ -172,7 +177,9 @@ namespace Riemann2D
         }
         const float magnitude = correctionRatio * std::max(contact.Penetration - slop, 0.0f) / inverseMass;
         const Vector2 correction = magnitude * contact.Normal;
-        if (bodyA.Type == BodyType2D::Dynamic) bodyA.Pose.Position -= correction * bodyA.InverseMass;
-        if (bodyB.Type == BodyType2D::Dynamic) bodyB.Pose.Position += correction * bodyB.InverseMass;
+        if (bodyA.Type == BodyType2D::Dynamic)
+            bodyA.Pose.Position -= correction * bodyA.InverseMass;
+        if (bodyB.Type == BodyType2D::Dynamic)
+            bodyB.Pose.Position += correction * bodyB.InverseMass;
     }
 }

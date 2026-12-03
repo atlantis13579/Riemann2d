@@ -21,7 +21,8 @@ namespace Riemann2D
 
     bool RobotController2D::Jump(float speed)
     {
-        if (!Grounded || !std::isfinite(speed) || speed <= 0.0f) return false;
+        if (!Grounded || !std::isfinite(speed) || speed <= 0.0f)
+            return false;
         Body.SetLinearVelocity({Body.GetLinearVelocity().X, speed});
         Grounded = false;
         return true;
@@ -39,10 +40,12 @@ namespace Riemann2D
         Grounded = false;
         for (const Contact2& contact : contacts)
         {
-            if (contact.BodyA != &Body && contact.BodyB != &Body) continue;
+            if (contact.BodyA != &Body && contact.BodyB != &Body)
+                continue;
             const bool isA = contact.BodyA == &Body;
             const Vector2 normal = isA ? -contact.Normal : contact.Normal;
-            if (normal.Y < SlopeLimitCosine) continue;
+            if (normal.Y < SlopeLimitCosine)
+                continue;
             const RigidBody2D& support = isA ? *contact.BodyB : *contact.BodyA;
             const Vector2 relative = Body.GetLinearVelocity() - SolverDetail::VelocityAtPoint(support, contact.Point);
             if (relative.Dot(normal) <= Epsilon)

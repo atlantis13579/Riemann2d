@@ -59,7 +59,7 @@
 - (void)tick:(NSTimer*)timer
 {
     (void)timer;
-    const auto current = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point current = std::chrono::steady_clock::now();
     const float deltaTime = std::chrono::duration<float>(current - PreviousTime).count();
     PreviousTime = current;
 

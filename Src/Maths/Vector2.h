@@ -110,7 +110,8 @@ namespace Riemann2D
 
         Vector2 Project(const Vector2& to) const
         {
-            if (to.SquareLength() < std::numeric_limits<float>::epsilon()) return Zero();
+            if (to.SquareLength() < std::numeric_limits<float>::epsilon())
+                return Zero();
             return to * (Dot(to) / to.Dot(to));
         }
 

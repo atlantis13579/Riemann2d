@@ -16,13 +16,15 @@ namespace Riemann2D
 
         float WrapAngle(float angle)
         {
-            if (!std::isfinite(angle)) return 0.0f;
+            if (!std::isfinite(angle))
+                return 0.0f;
             return std::remainder(angle, 2.0f * Pi);
         }
 
         float SoftError(float error, float slop)
         {
-            if (std::abs(error) <= slop) return 0.0f;
+            if (std::abs(error) <= slop)
+                return 0.0f;
             return error - std::copysign(slop, error);
         }
 
@@ -33,7 +35,8 @@ namespace Riemann2D
 
         Vector2 PointVelocity(const RigidBody2D* body, const Vector2& worldPoint)
         {
-            if (!body) return Vector2::Zero();
+            if (!body)
+                return Vector2::Zero();
             return body->GetLinearVelocity() +
                 Cross(body->GetAngularVelocity(), worldPoint - body->GetTransform().Position);
         }
@@ -46,14 +49,18 @@ namespace Riemann2D
         void ApplyPairImpulse(RigidBody2D* bodyA, RigidBody2D* bodyB,
             const Vector2& impulse, const Vector2& pointA, const Vector2& pointB)
         {
-            if (bodyA) bodyA->ApplyImpulse(-impulse, pointA);
-            if (bodyB) bodyB->ApplyImpulse(impulse, pointB);
+            if (bodyA)
+                bodyA->ApplyImpulse(-impulse, pointA);
+            if (bodyB)
+                bodyB->ApplyImpulse(impulse, pointB);
         }
 
         void ApplyPairAngularImpulse(RigidBody2D* bodyA, RigidBody2D* bodyB, float impulse)
         {
-            if (bodyA) bodyA->ApplyAngularImpulse(-impulse);
-            if (bodyB) bodyB->ApplyAngularImpulse(impulse);
+            if (bodyA)
+                bodyA->ApplyAngularImpulse(-impulse);
+            if (bodyB)
+                bodyB->ApplyAngularImpulse(impulse);
         }
 
         float AxisMass(const RigidBody2D* bodyA, const RigidBody2D* bodyB,
@@ -72,7 +79,8 @@ namespace Riemann2D
             float velocityBias, float maxImpulse)
         {
             const float inverseEffectiveMass = AxisMass(bodyA, bodyB, pointA, pointB, axis);
-            if (inverseEffectiveMass <= Epsilon) return 0.0f;
+            if (inverseEffectiveMass <= Epsilon)
+                return 0.0f;
             const float relativeVelocity = (PointVelocity(bodyB, pointB) - PointVelocity(bodyA, pointA)).Dot(axis);
             const float impulse = Clamp(-(relativeVelocity + velocityBias) / inverseEffectiveMass,
                 -std::max(0.0f, maxImpulse), std::max(0.0f, maxImpulse));
@@ -86,7 +94,8 @@ namespace Riemann2D
             const float inverseEffectiveMass =
                 (bodyA ? bodyA->GetInverseInertia() : 0.0f) +
                 (bodyB ? bodyB->GetInverseInertia() : 0.0f);
-            if (inverseEffectiveMass <= Epsilon) return 0.0f;
+            if (inverseEffectiveMass <= Epsilon)
+                return 0.0f;
             const float relativeVelocity =
                 (bodyB ? bodyB->GetAngularVelocity() : 0.0f) -
                 (bodyA ? bodyA->GetAngularVelocity() : 0.0f);
@@ -136,9 +145,11 @@ namespace Riemann2D
             float error, const ConstraintSettings2D& settings)
         {
             const float softError = SoftError(error, std::max(0.0f, settings.PositionSlop));
-            if (softError == 0.0f) return true;
+            if (softError == 0.0f)
+                return true;
             const float inverseEffectiveMass = AxisMass(bodyA, bodyB, pointA, pointB, axis);
-            if (inverseEffectiveMass <= Epsilon) return false;
+            if (inverseEffectiveMass <= Epsilon)
+                return false;
             const float correction = Clamp(softError, -settings.MaxPositionCorrection,
                 settings.MaxPositionCorrection);
             ApplyPositionImpulse(bodyA, bodyB, (-correction / inverseEffectiveMass) * axis, pointA, pointB);
@@ -149,11 +160,13 @@ namespace Riemann2D
             float error, const ConstraintSettings2D& settings)
         {
             const float softError = SoftError(WrapAngle(error), std::max(0.0f, settings.PositionSlop));
-            if (softError == 0.0f) return true;
+            if (softError == 0.0f)
+                return true;
             const float inverseEffectiveMass =
                 (bodyA ? bodyA->GetInverseInertia() : 0.0f) +
                 (bodyB ? bodyB->GetInverseInertia() : 0.0f);
-            if (inverseEffectiveMass <= Epsilon) return false;
+            if (inverseEffectiveMass <= Epsilon)
+                return false;
             const float correction = Clamp(softError, -settings.MaxPositionCorrection,
                 settings.MaxPositionCorrection);
             ApplyAngularPositionImpulse(bodyA, bodyB, -correction / inverseEffectiveMass);
@@ -179,12 +192,14 @@ namespace Riemann2D
 
     void DistanceConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 delta = pointB - pointA;
         const float length = delta.Length();
-        if (length <= Epsilon) return;
+        if (length <= Epsilon)
+            return;
         const float step = SafeStep(dt);
         const float bias = Description.Settings.VelocityBiasFactor * (length - RestLength) / step;
         SolveAxisVelocity(Description.BodyA, Description.BodyB, pointA, pointB, delta / length,
@@ -193,12 +208,14 @@ namespace Riemann2D
 
     bool DistanceConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 delta = pointB - pointA;
         const float length = delta.Length();
-        if (length <= Epsilon) return RestLength <= Description.Settings.PositionSlop;
+        if (length <= Epsilon)
+            return RestLength <= Description.Settings.PositionSlop;
         return SolveAxisPosition(Description.BodyA, Description.BodyB, pointA, pointB,
             delta / length, length - RestLength, Description.Settings);
     }
@@ -214,7 +231,8 @@ namespace Riemann2D
 
     void RevoluteConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const float step = SafeStep(dt);
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
@@ -232,8 +250,10 @@ namespace Riemann2D
             const float angle = WrapAngle(Description.BodyB->GetTransform().Angle -
                 Description.BodyA->GetTransform().Angle - ReferenceAngle);
             float limitError = 0.0f;
-            if (angle < Description.LowerAngle) limitError = angle - Description.LowerAngle;
-            else if (angle > Description.UpperAngle) limitError = angle - Description.UpperAngle;
+            if (angle < Description.LowerAngle)
+                limitError = angle - Description.LowerAngle;
+            else if (angle > Description.UpperAngle)
+                limitError = angle - Description.UpperAngle;
             if (limitError != 0.0f)
                 SolveAngularVelocity(Description.BodyA, Description.BodyB,
                     Description.Settings.VelocityBiasFactor * limitError / step,
@@ -243,7 +263,8 @@ namespace Riemann2D
 
     bool RevoluteConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 error = pointB - pointA;
@@ -257,8 +278,10 @@ namespace Riemann2D
             const float angle = WrapAngle(Description.BodyB->GetTransform().Angle -
                 Description.BodyA->GetTransform().Angle - ReferenceAngle);
             float limitError = 0.0f;
-            if (angle < Description.LowerAngle) limitError = angle - Description.LowerAngle;
-            else if (angle > Description.UpperAngle) limitError = angle - Description.UpperAngle;
+            if (angle < Description.LowerAngle)
+                limitError = angle - Description.LowerAngle;
+            else if (angle > Description.UpperAngle)
+                limitError = angle - Description.UpperAngle;
             angleSolved = SolveAnglePosition(Description.BodyA, Description.BodyB, limitError, Description.Settings);
         }
         return xSolved && ySolved && angleSolved;
@@ -268,7 +291,8 @@ namespace Riemann2D
         : Description(description)
     {
         Description.LocalAxisA = Description.LocalAxisA.SafeUnit();
-        if (Description.LocalAxisA.SquareLength() <= Epsilon) Description.LocalAxisA = Vector2::UnitX();
+        if (Description.LocalAxisA.SquareLength() <= Epsilon)
+            Description.LocalAxisA = Vector2::UnitX();
         if (ValidPair(Description.BodyA, Description.BodyB))
             ReferenceAngle = WrapAngle(Description.BodyB->GetTransform().Angle - Description.BodyA->GetTransform().Angle);
         if (Description.LowerTranslation > Description.UpperTranslation)
@@ -277,7 +301,8 @@ namespace Riemann2D
 
     void PrismaticConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const float step = SafeStep(dt);
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
@@ -299,8 +324,10 @@ namespace Riemann2D
         {
             const float translation = (pointB - pointA).Dot(axis);
             float limitError = 0.0f;
-            if (translation < Description.LowerTranslation) limitError = translation - Description.LowerTranslation;
-            else if (translation > Description.UpperTranslation) limitError = translation - Description.UpperTranslation;
+            if (translation < Description.LowerTranslation)
+                limitError = translation - Description.LowerTranslation;
+            else if (translation > Description.UpperTranslation)
+                limitError = translation - Description.UpperTranslation;
             if (limitError != 0.0f)
                 SolveAxisVelocity(Description.BodyA, Description.BodyB, pointA, pointB, axis,
                     Description.Settings.VelocityBiasFactor * limitError / step,
@@ -310,7 +337,8 @@ namespace Riemann2D
 
     bool PrismaticConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 axis = Description.BodyA->GetTransform().TransformVector(Description.LocalAxisA).SafeUnit();
@@ -325,8 +353,10 @@ namespace Riemann2D
         {
             const float translation = (pointB - pointA).Dot(axis);
             float error = 0.0f;
-            if (translation < Description.LowerTranslation) error = translation - Description.LowerTranslation;
-            else if (translation > Description.UpperTranslation) error = translation - Description.UpperTranslation;
+            if (translation < Description.LowerTranslation)
+                error = translation - Description.LowerTranslation;
+            else if (translation > Description.UpperTranslation)
+                error = translation - Description.UpperTranslation;
             limitSolved = SolveAxisPosition(Description.BodyA, Description.BodyB, pointA, pointB,
                 axis, error, Description.Settings);
         }
@@ -342,7 +372,8 @@ namespace Riemann2D
 
     void WeldConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const float step = SafeStep(dt);
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
@@ -360,7 +391,8 @@ namespace Riemann2D
 
     bool WeldConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 error = pointB - pointA;
@@ -378,7 +410,8 @@ namespace Riemann2D
         : Description(description)
     {
         Description.LocalAxisA = Description.LocalAxisA.SafeUnit();
-        if (Description.LocalAxisA.SquareLength() <= Epsilon) Description.LocalAxisA = Vector2::UnitY();
+        if (Description.LocalAxisA.SquareLength() <= Epsilon)
+            Description.LocalAxisA = Vector2::UnitY();
         if (ValidPair(Description.BodyA, Description.BodyB))
         {
             const Vector2 axis = Description.BodyA->GetTransform().TransformVector(Description.LocalAxisA);
@@ -389,7 +422,8 @@ namespace Riemann2D
 
     void WheelConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const float step = SafeStep(dt);
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
@@ -421,7 +455,8 @@ namespace Riemann2D
 
     bool WheelConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 axis = Description.BodyA->GetTransform().TransformVector(Description.LocalAxisA).SafeUnit();
@@ -437,7 +472,8 @@ namespace Riemann2D
 
     void MotorConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const float step = SafeStep(dt);
         const Vector2 desiredPosition = Description.BodyA->GetTransform().TransformPoint(Description.LinearOffset);
         const Vector2 actualPosition = Description.BodyB->GetTransform().Position;
@@ -455,7 +491,8 @@ namespace Riemann2D
 
     bool MotorConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const Vector2 desiredPosition = Description.BodyA->GetTransform().TransformPoint(Description.LinearOffset);
         const Vector2 actualPosition = Description.BodyB->GetTransform().Position;
         const Vector2 error = actualPosition - desiredPosition;
@@ -476,7 +513,8 @@ namespace Riemann2D
 
     void MouseConstraint2D::SolveVelocity(float dt)
     {
-        if (!Description.Body || !IsDynamic(Description.Body)) return;
+        if (!Description.Body || !IsDynamic(Description.Body))
+            return;
         const float step = SafeStep(dt);
         const Vector2 point = WorldAnchor(Description.Body, Description.LocalAnchor);
         const Vector2 error = point - Description.Target;
@@ -488,13 +526,15 @@ namespace Riemann2D
             (Description.Body->GetInverseMass() > Epsilon ? step / Description.Body->GetInverseMass() : 0.0f);
         Vector2 impulse = desiredImpulse;
         const float length = impulse.Length();
-        if (length > maxImpulse && length > Epsilon) impulse *= maxImpulse / length;
+        if (length > maxImpulse && length > Epsilon)
+            impulse *= maxImpulse / length;
         Description.Body->ApplyImpulse(impulse, point);
     }
 
     bool MouseConstraint2D::SolvePosition()
     {
-        if (!Description.Body || !IsDynamic(Description.Body)) return true;
+        if (!Description.Body || !IsDynamic(Description.Body))
+            return true;
         const Vector2 point = WorldAnchor(Description.Body, Description.LocalAnchor);
         const Vector2 error = point - Description.Target;
         const bool xSolved = SolveAxisPosition(nullptr, Description.Body, Description.Target, point,
@@ -521,14 +561,16 @@ namespace Riemann2D
 
     void PulleyConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 deltaA = pointA - Description.GroundAnchorA;
         const Vector2 deltaB = pointB - Description.GroundAnchorB;
         const float lengthA = deltaA.Length();
         const float lengthB = deltaB.Length();
-        if (lengthA <= Epsilon || lengthB <= Epsilon) return;
+        if (lengthA <= Epsilon || lengthB <= Epsilon)
+            return;
         const Vector2 axisA = deltaA / lengthA;
         const Vector2 axisB = deltaB / lengthB;
         const Vector2 ra = pointA - Description.BodyA->GetTransform().Position;
@@ -538,7 +580,8 @@ namespace Riemann2D
         const float k = Description.BodyA->GetInverseMass() + ja * ja * Description.BodyA->GetInverseInertia() +
             Description.Ratio * Description.Ratio * Description.BodyB->GetInverseMass() +
             jb * jb * Description.BodyB->GetInverseInertia();
-        if (k <= Epsilon) return;
+        if (k <= Epsilon)
+            return;
         const float step = SafeStep(dt);
         const float speed = PointVelocity(Description.BodyA, pointA).Dot(axisA) +
             Description.Ratio * PointVelocity(Description.BodyB, pointB).Dot(axisB);
@@ -551,19 +594,22 @@ namespace Riemann2D
 
     bool PulleyConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);
         const Vector2 deltaA = pointA - Description.GroundAnchorA;
         const Vector2 deltaB = pointB - Description.GroundAnchorB;
         const float lengthA = deltaA.Length();
         const float lengthB = deltaB.Length();
-        if (lengthA <= Epsilon || lengthB <= Epsilon) return false;
+        if (lengthA <= Epsilon || lengthB <= Epsilon)
+            return false;
         const Vector2 axisA = deltaA / lengthA;
         const Vector2 axisB = deltaB / lengthB;
         const float error = lengthA + Description.Ratio * lengthB - ConstantLength;
         const float softError = SoftError(error, Description.Settings.PositionSlop);
-        if (softError == 0.0f) return true;
+        if (softError == 0.0f)
+            return true;
         const Vector2 ra = pointA - Description.BodyA->GetTransform().Position;
         const Vector2 rb = pointB - Description.BodyB->GetTransform().Position;
         const float ja = ra.Cross(axisA);
@@ -571,7 +617,8 @@ namespace Riemann2D
         const float k = Description.BodyA->GetInverseMass() + ja * ja * Description.BodyA->GetInverseInertia() +
             Description.Ratio * Description.Ratio * Description.BodyB->GetInverseMass() +
             jb * jb * Description.BodyB->GetInverseInertia();
-        if (k <= Epsilon) return false;
+        if (k <= Epsilon)
+            return false;
         const float impulse = -Clamp(softError, -Description.Settings.MaxPositionCorrection,
             Description.Settings.MaxPositionCorrection) / k;
         if (IsDynamic(Description.BodyA))
@@ -601,10 +648,12 @@ namespace Riemann2D
 
     void GearConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const float inverseEffectiveMass = Description.BodyA->GetInverseInertia() +
             Description.Ratio * Description.Ratio * Description.BodyB->GetInverseInertia();
-        if (inverseEffectiveMass <= Epsilon) return;
+        if (inverseEffectiveMass <= Epsilon)
+            return;
         const float step = SafeStep(dt);
         const float error = Description.BodyA->GetTransform().Angle +
             Description.Ratio * Description.BodyB->GetTransform().Angle - Constant;
@@ -618,14 +667,17 @@ namespace Riemann2D
 
     bool GearConstraint2D::SolvePosition()
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return true;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return true;
         const float error = Description.BodyA->GetTransform().Angle +
             Description.Ratio * Description.BodyB->GetTransform().Angle - Constant;
         const float softError = SoftError(error, Description.Settings.PositionSlop);
-        if (softError == 0.0f) return true;
+        if (softError == 0.0f)
+            return true;
         const float k = Description.BodyA->GetInverseInertia() +
             Description.Ratio * Description.Ratio * Description.BodyB->GetInverseInertia();
-        if (k <= Epsilon) return false;
+        if (k <= Epsilon)
+            return false;
         const float impulse = -Clamp(softError, -Description.Settings.MaxPositionCorrection,
             Description.Settings.MaxPositionCorrection) / k;
         if (IsDynamic(Description.BodyA))
@@ -650,7 +702,8 @@ namespace Riemann2D
 
     void FrictionConstraint2D::SolveVelocity(float dt)
     {
-        if (!ValidPair(Description.BodyA, Description.BodyB)) return;
+        if (!ValidPair(Description.BodyA, Description.BodyB))
+            return;
         const float step = SafeStep(dt);
         const Vector2 pointA = WorldAnchor(Description.BodyA, Description.LocalAnchorA);
         const Vector2 pointB = WorldAnchor(Description.BodyB, Description.LocalAnchorB);

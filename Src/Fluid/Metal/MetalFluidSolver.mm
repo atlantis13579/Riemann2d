@@ -1,3 +1,4 @@
+#include <functional>
 #if defined(RIEMANN2D_HAS_METAL)
 #include "Fluid/GpuFluidSolvers.h"
 #include "Compute/MetalCompute.h"
@@ -96,9 +97,9 @@ namespace Riemann2D
                     ReserveMetalBuffer(*Queue, Heads, cells * sizeof(int));
                     Readback.resize(count);
                     Queue->Upload(Particles, particles.data(), particles.size() * sizeof(FluidParticle2D));
-                    const auto dispatch = [&](const SharedProgram &program, int threads)
+                    const std::function<void(const SharedProgram &, int)> dispatch = [&](const SharedProgram &program, int threads)
                     { Queue->Dispatch(program, {Particles, Scratch, Heads, Next, Lambdas, Previous}, p, threads); };
-                    const auto rebuild = [&]
+                    const std::function<void()> rebuild = [&]
                     {
                         dispatch(ClearHeads, cells);
                         dispatch(BuildGrid, count);

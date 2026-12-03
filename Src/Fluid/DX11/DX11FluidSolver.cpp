@@ -1,3 +1,4 @@
+#include <functional>
 #if defined(_WIN32) && defined(RIEMANN2D_HAS_DX11)
 #include "Fluid/GpuFluidSolvers.h"
 #include "Compute/DX11Compute.h"
@@ -96,9 +97,16 @@ namespace Riemann2D
                     ReserveDX11Buffer(*Queue, Heads, cells * sizeof(int));
                     Readback.resize(count);
                     Queue->Upload(Particles, particles.data(), particles.size() * sizeof(FluidParticle2D));
-                    const auto dispatch = [&](const SharedProgram &program, int threads)
-                    { Queue->Dispatch(program, {Particles, Scratch, Heads, Next, Lambdas, Previous}, p, threads); };
-                    const auto rebuild = [&]
+                    struct DispatchCallable
+                    {
+                        DX11FluidSolver* capturedOwner;
+                        Constants& p;
+
+                        void operator()(const SharedProgram &program, int threads) const
+                        { capturedOwner->Queue->Dispatch(program, {capturedOwner->Particles, capturedOwner->Scratch, capturedOwner->Heads, capturedOwner->Next, capturedOwner->Lambdas, capturedOwner->Previous}, p, threads); }
+                    };
+                    const DispatchCallable dispatch{this, p};
+                    const std::function<void()> rebuild = [&]
                     {
                         dispatch(ClearHeads, cells);
                         dispatch(BuildGrid, count);

@@ -112,7 +112,8 @@ namespace Riemann2D::Render
             sampler.sAddressMode = sampler.tAddressMode = MTLSamplerAddressModeClampToEdge;
             FieldSampler = [Device newSamplerStateWithDescriptor:sampler];
             Inflight = dispatch_semaphore_create(3);
-            for (auto& textures : FieldTextures) textures = [[NSMutableArray alloc] init];
+            for (NSMutableArray<id<MTLTexture>>* &textures : FieldTextures)
+                textures = [[NSMutableArray alloc] init];
             return CommandQueue && Pipeline && FieldPipeline && FieldSampler;
         }
 
@@ -153,8 +154,9 @@ namespace Riemann2D::Render
                 if (packet.Field)
                 {
                     const ScalarField& field = *packet.Field;
-                    if (!field.IsValid()) continue;
-                    auto* textures = FieldTextures[FrameSlot];
+                    if (!field.IsValid())
+                        continue;
+                    NSMutableArray<id<MTLTexture>>* textures = FieldTextures[FrameSlot];
                     id<MTLTexture> texture = FieldIndex < textures.count ? textures[FieldIndex] : nil;
                     if (!texture || texture.width != static_cast<NSUInteger>(field.Width) ||
                         texture.height != static_cast<NSUInteger>(field.Height))
@@ -165,9 +167,12 @@ namespace Riemann2D::Render
                         description.usage = MTLTextureUsageShaderRead;
                         description.storageMode = MTLStorageModeShared;
                         texture = [Device newTextureWithDescriptor:description];
-                        if (!texture) continue;
-                        if (FieldIndex < textures.count) textures[FieldIndex] = texture;
-                        else [textures addObject:texture];
+                        if (!texture)
+                            continue;
+                        if (FieldIndex < textures.count)
+                            textures[FieldIndex] = texture;
+                        else
+                            [textures addObject:texture];
                     }
                     ++FieldIndex;
                     [texture replaceRegion:MTLRegionMake2D(0, 0, field.Width, field.Height) mipmapLevel:0
@@ -179,7 +184,8 @@ namespace Riemann2D::Render
                     [encoder setFragmentSamplerState:FieldSampler atIndex:0];
                     [encoder setFragmentBytes:values length:sizeof(values) atIndex:0];
                 }
-                else [encoder setRenderPipelineState:Pipeline];
+                else
+                    [encoder setRenderPipelineState:Pipeline];
                 [encoder drawIndexedPrimitives:topology indexCount:packet.Indices.size()
                     indexType:MTLIndexTypeUInt32 indexBuffer:indexBuffer indexBufferOffset:0];
             }
@@ -222,10 +228,12 @@ namespace Riemann2D::Render
         {
             if (Inflight)
             {
-                for (int index = 0; index < 3; ++index) dispatch_semaphore_wait(Inflight, DISPATCH_TIME_FOREVER);
+                for (int index = 0; index < 3; ++index)
+                    dispatch_semaphore_wait(Inflight, DISPATCH_TIME_FOREVER);
                 Inflight = nullptr;
             }
-            for (auto& textures : FieldTextures) textures = nil;
+            for (NSMutableArray<id<MTLTexture>>* &textures : FieldTextures)
+                textures = nil;
             FieldSampler = nil; FieldPipeline = nil;
             Pipeline = nil;
             CommandQueue = nil;

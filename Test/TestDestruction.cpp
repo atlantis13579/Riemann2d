@@ -40,7 +40,7 @@ R2_TEST("Four-piece polygon fracture preserves area and avoids sharp slivers")
         R2_REQUIRE(perimeter * perimeter / area < 32.0f);
         for (std::size_t index = 0; index < piece.LocalVertices.size(); ++index)
         {
-            const auto& vertices = piece.LocalVertices;
+            const std::vector<Riemann2D::Vector2>& vertices = piece.LocalVertices;
             const Vector2 incoming =
                 (vertices[(index + vertices.size() - 1) % vertices.size()] - vertices[index]).SafeUnit();
             const Vector2 outgoing =
@@ -73,7 +73,7 @@ R2_TEST("Mixed-size destruction preserves area and produces compact fragments")
         maximumArea = std::max(maximumArea, area);
         for (std::size_t index = 0; index < piece.LocalVertices.size(); ++index)
         {
-            const auto& vertices = piece.LocalVertices;
+            const std::vector<Riemann2D::Vector2>& vertices = piece.LocalVertices;
             const Vector2 incoming =
                 (vertices[(index + vertices.size() - 1) % vertices.size()] - vertices[index]).SafeUnit();
             const Vector2 outgoing =
@@ -115,7 +115,8 @@ R2_TEST("Physics-backed destruction fragments keep blocking projectiles")
                 break;
             }
         }
-        if (blocked) break;
+        if (blocked)
+            break;
     }
     R2_REQUIRE(blocked);
 }
@@ -125,7 +126,8 @@ R2_TEST("Destruction fragments simulate gravity and ground collision")
     DestructionSet2D destruction;
     destruction.CreateBox({0.0f, 3.0f}, {1.0f, 1.0f}, 2);
     destruction.Fracture({0.0f, 4.0f}, 1.0f);
-    for (int step = 0; step < 240; ++step) destruction.Step(1.0f / 120.0f);
+    for (int step = 0; step < 240; ++step)
+        destruction.Step(1.0f / 120.0f);
     for (const DestructionPiece2D& piece : destruction.GetPieces())
     {
         R2_REQUIRE(std::isfinite(piece.Position.X) && std::isfinite(piece.Position.Y));

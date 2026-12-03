@@ -15,7 +15,8 @@ namespace Riemann2D
                                            bool keepPositive)
         {
             std::vector<Vector2> output;
-            if (polygon.empty()) return output;
+            if (polygon.empty())
+                return output;
             for (std::size_t index = 0; index < polygon.size(); ++index)
             {
                 const Vector2 current = polygon[index];
@@ -26,7 +27,8 @@ namespace Riemann2D
                                                         currentDistance <= Epsilon;
                 const bool nextInside = keepPositive ? nextDistance >= -Epsilon :
                                                      nextDistance <= Epsilon;
-                if (currentInside) output.push_back(current);
+                if (currentInside)
+                    output.push_back(current);
                 if (currentInside != nextInside)
                 {
                     const float denominator = currentDistance - nextDistance;
@@ -146,7 +148,8 @@ namespace Riemann2D
         constexpr int offsetCandidateCount = 5;
         const int totalPieceCount = negativePieceCount + positivePieceCount;
         const float totalArea = PolygonArea2D(polygon);
-        if (totalArea <= Epsilon || totalPieceCount <= 1) return false;
+        if (totalArea <= Epsilon || totalPieceCount <= 1)
+            return false;
 
         const Vector2 centroid = PolygonCentroid2D(polygon);
         const float uniformNegativeShare = static_cast<float>(negativePieceCount) /
@@ -170,7 +173,8 @@ namespace Riemann2D
                                         static_cast<float>(angleCandidateCount);
             const Vector2 normal{std::cos(angle), std::sin(angle)};
             const float projectionRadius = ProjectionRadius(polygon, centroid, normal);
-            if (projectionRadius <= Epsilon) continue;
+            if (projectionRadius <= Epsilon)
+                continue;
 
             for (int offsetIndex = 0; offsetIndex < offsetCandidateCount; ++offsetIndex)
             {
@@ -179,7 +183,8 @@ namespace Riemann2D
                 const Vector2 linePoint = centroid + offsetFraction * projectionRadius * normal;
                 std::vector<Vector2> negative;
                 std::vector<Vector2> positive;
-                if (!CutConvexPolygon2D(polygon, linePoint, normal, negative, positive)) continue;
+                if (!CutConvexPolygon2D(polygon, linePoint, normal, negative, positive))
+                    continue;
 
                 float negativeArea = PolygonArea2D(negative);
                 float positiveArea = PolygonArea2D(positive);

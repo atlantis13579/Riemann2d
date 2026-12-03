@@ -21,7 +21,8 @@ namespace
 
     void Step(PhysicsWorld2D& world, int count, float dt = 1.0f / 60.0f)
     {
-        for (int i = 0; i < count; ++i) world.Step(dt);
+        for (int i = 0; i < count; ++i)
+            world.Step(dt);
     }
 }
 
@@ -33,7 +34,7 @@ R2_TEST("Robot walks and follows the same jump parabola at two time steps")
         settings.Gravity.Y = -10.0f;
         PhysicsWorld2D world(settings);
         AddBox(world, {0, -0.5f}, {20, 0.5f});
-        auto& robot = world.CreateRobotController({}, {0, 2});
+        Riemann2D::RobotController2D& robot = world.CreateRobotController({}, {0, 2});
         R2_REQUIRE(!robot.Jump(5));
         const float dt = 1.0f / rate;
         Step(world, rate, dt);
@@ -64,7 +65,7 @@ R2_TEST("Robot contacts distinguish walls and ceilings from floor support")
     AddBox(world, {0, -0.5f}, {5, 0.5f});
     AddBox(world, {2, 2}, {0.25f, 2});
     AddBox(world, {0, 2.5f}, {5, 0.1f});
-    auto& robot = world.CreateRobotController({}, {0, 0.9f});
+    Riemann2D::RobotController2D& robot = world.CreateRobotController({}, {0, 0.9f});
     Step(world, 4);
     robot.SetMoveVelocity(4);
     Step(world, 60);
@@ -85,7 +86,7 @@ R2_TEST("Robot contacts distinguish walls and ceilings from floor support")
 R2_TEST("Robot loses support when walking off a ledge")
 {
     PhysicsWorld2D world;
-    auto& robot = world.CreateRobotController({}, {0, 0.9f});
+    Riemann2D::RobotController2D& robot = world.CreateRobotController({}, {0, 0.9f});
     AddBox(world, {0, -0.5f}, {1, 0.5f});
     Step(world, 10);
     R2_REQUIRE(robot.IsGrounded());

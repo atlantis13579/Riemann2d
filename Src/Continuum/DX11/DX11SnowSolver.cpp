@@ -58,7 +58,7 @@ namespace Riemann2D
                     p.Float(9, dt);
                     p.Float(10, settings.Gravity.X);
                     p.Float(11, settings.Gravity.Y);
-                    const auto &m = settings.Material;
+                    const Riemann2D::Continuum::Material2D &m = settings.Material;
                     p.Float(12, m.YoungModulus);
                     p.Float(13, m.PoissonRatio);
                     p.Float(14, m.SnowFraction);
@@ -91,7 +91,7 @@ namespace Riemann2D
                     Queue->Dispatch(TransferGrid, bindings, p, cells);
                     Queue->Dispatch(TransferParticles, bindings, p, count);
                     Queue->Download({{Particles, Readback.data(), count * sizeof(SnowParticle2D)}});
-                    for (const auto &particle : Readback)
+                    for (const Riemann2D::SnowParticle2D &particle : Readback)
                         if (!std::isfinite(particle.Position.X + particle.Position.Y + particle.Velocity.X +
                                            particle.Velocity.Y + particle.Elastic.Determinant() +
                                            particle.PlasticVolume))
