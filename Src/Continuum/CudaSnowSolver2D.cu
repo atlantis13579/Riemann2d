@@ -1,5 +1,5 @@
 #include "Continuum/SnowGpuSolver2D.h"
-#include "Fluid/Cuda/CudaCommon.cuh"
+#include "Fluid/CudaCommon.cuh"
 #include "Fluid/FluidComputeBackend.h"
 
 namespace Riemann2D

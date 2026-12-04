@@ -1,5 +1,5 @@
 #include "AerodynamicsSimulation2D.h"
-#include "Cuda/CudaSolvers.h"
+#include "CudaSolvers.h"
 
 
 #include "Maths/Maths.h"

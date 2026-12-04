@@ -1,6 +1,6 @@
-#if defined(RIEMANN2D_HAS_METAL)
+#if defined(_WIN32) && defined(RIEMANN2D_HAS_DX11)
 #include "Continuum/SnowGpuSolver2D.h"
-#include "Compute/MetalCompute.h"
+#include "Core/DX11Compute.h"
 
 #include <stdexcept>
 
@@ -8,13 +8,13 @@ namespace Riemann2D
 {
     namespace
     {
-        using namespace MetalCompute;
+        using namespace DX11Compute;
         const char *SnowShaders =
-#include "SnowMetalKernels.h"
+#include "SnowDX11Kernels.h"
             ;
-        class MetalSnowSolver final : public SnowGpuSolver2D
+        class DX11SnowSolver final : public SnowGpuSolver2D
         {
-            std::unique_ptr<MetalDevice> Queue;
+            std::unique_ptr<DX11Device> Queue;
             SharedBuffer Particles, Grid, Heads, Next, Stress;
             SharedProgram Clear, Prepare, TransferGrid, TransferParticles;
             std::vector<SnowParticle2D> Readback;
@@ -27,7 +27,7 @@ namespace Riemann2D
                 {
                     if (!Queue)
                     {
-                        Queue = CreateMetalDevice();
+                        Queue = CreateDX11Device();
                         if (!Queue)
                             throw std::runtime_error("Native compute support was not built");
                         Clear = Queue->CreateProgram(SnowShaders, "SnowClear");
@@ -58,7 +58,7 @@ namespace Riemann2D
                     p.Float(9, dt);
                     p.Float(10, settings.Gravity.X);
                     p.Float(11, settings.Gravity.Y);
-                    const Continuum::Material2D &m = settings.Material;
+                    const Riemann2D::Continuum::Material2D &m = settings.Material;
                     p.Float(12, m.YoungModulus);
                     p.Float(13, m.PoissonRatio);
                     p.Float(14, m.SnowFraction);
@@ -78,11 +78,11 @@ namespace Riemann2D
                     p.Integer(28, capsule.Enabled ? 1 : 0);
                     p.Float(29, settings.FixedBedHeight);
                     static_assert(sizeof(SnowParticle2D) == 16 * sizeof(float), "MPM shader layout mismatch");
-                    ReserveMetalBuffer(*Queue, Particles, count * sizeof(SnowParticle2D));
-                    ReserveMetalBuffer(*Queue, Grid, cells * 6 * sizeof(float));
-                    ReserveMetalBuffer(*Queue, Heads, cells * sizeof(int));
-                    ReserveMetalBuffer(*Queue, Next, count * sizeof(int));
-                    ReserveMetalBuffer(*Queue, Stress, count * 4 * sizeof(float));
+                    ReserveDX11Buffer(*Queue, Particles, count * sizeof(SnowParticle2D));
+                    ReserveDX11Buffer(*Queue, Grid, cells * 6 * sizeof(float));
+                    ReserveDX11Buffer(*Queue, Heads, cells * sizeof(int));
+                    ReserveDX11Buffer(*Queue, Next, count * sizeof(int));
+                    ReserveDX11Buffer(*Queue, Stress, count * 4 * sizeof(float));
                     Readback.resize(count);
                     Queue->Upload(Particles, particles.data(), count * sizeof(SnowParticle2D));
                     const Bindings bindings{Particles, Grid, Heads, Next, Stress};
@@ -91,7 +91,7 @@ namespace Riemann2D
                     Queue->Dispatch(TransferGrid, bindings, p, cells);
                     Queue->Dispatch(TransferParticles, bindings, p, count);
                     Queue->Download({{Particles, Readback.data(), count * sizeof(SnowParticle2D)}});
-                    for (const SnowParticle2D &particle : Readback)
+                    for (const Riemann2D::SnowParticle2D &particle : Readback)
                         if (!std::isfinite(particle.Position.X + particle.Position.Y + particle.Velocity.X +
                                            particle.Velocity.Y + particle.Elastic.Determinant() +
                                            particle.PlasticVolume))
@@ -111,9 +111,9 @@ namespace Riemann2D
         };
     } // namespace
 
-    std::unique_ptr<SnowGpuSolver2D> CreateMetalSnowSolver2D()
+    std::unique_ptr<SnowGpuSolver2D> CreateDX11SnowSolver2D()
     {
-        return std::make_unique<MetalSnowSolver>();
+        return std::make_unique<DX11SnowSolver>();
     }
 } // namespace Riemann2D
 

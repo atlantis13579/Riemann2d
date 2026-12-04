@@ -91,7 +91,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     GetClientRect(window, &client);
     if (!state.Viewer.Initialize(window, client.right - client.left, client.bottom - client.top))
         return 3;
-    if (std::wstring(commandLine).find(L"snow_simulation_2d") != std::wstring::npos)
+    if (std::wstring(commandLine).find(L"melting_2d") != std::wstring::npos ||
+        std::wstring(commandLine).find(L"phase_change_2d") != std::wstring::npos)
+    {
+        state.Viewer.SelectScene("melting_2d");
+    }
+    else if (std::wstring(commandLine).find(L"snow_simulation_2d") != std::wstring::npos)
         state.Viewer.SelectScene("snow_simulation_2d");
     else if (std::wstring(commandLine).find(L"domino_chain_2d") != std::wstring::npos)
         state.Viewer.SelectScene("domino_chain_2d");

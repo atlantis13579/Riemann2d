@@ -3,6 +3,7 @@
 #include "DominoChainDemo.h"
 #include "FluidSurfaceBuilder.h"
 #include "SnowSurfaceBuilder.h"
+#include "PhaseChangeDemo2D.h"
 #include "GeometryBuilder.h"
 #include "Render/RHI/PlatformRHI.h"
 #include "Collision/Box2.h"
@@ -25,7 +26,7 @@ namespace Riemann2D::Viewer
         Height = height;
         Scenes = {{"SHAPE GALLERY"}, {"DOMINO CHAIN"}, {"JOINT CHAIN"},
                   {"ROPE XPBD"}, {"FLUID GRAVITY"}, {"AIR NO GRAVITY"},
-                  {"DESTRUCTION"}, {"RAGDOLL"}, {"SNOW"}};
+                  {"DESTRUCTION"}, {"RAGDOLL"}, {"SNOW"}, {"Melting"}};
         ProbeGpuOperators();
         for (Riemann2D::FluidComputeBackend backend : {FluidComputeBackend::CUDA, FluidComputeBackend::Metal, FluidComputeBackend::ComputeShader})
         {
@@ -139,7 +140,11 @@ namespace Riemann2D::Viewer
                 Snow->SetCapsuleTarget(ScreenToWorld(input).X);
             Snow->Step(deltaTime);
         }
-        if (Fluid || Air || Snow)
+        if (PhaseChange)
+        {
+            PhaseChange->Step(std::min(deltaTime, 0.05f) * PhaseChangeTimeScale);
+        }
+        if (Fluid || Air || Snow || PhaseChange)
         {
             const float milliseconds = std::chrono::duration<float, std::milli>(
                 std::chrono::steady_clock::now() - simulationStart).count();
@@ -211,8 +216,14 @@ namespace Riemann2D::Viewer
                 ShowAirVelocity = !ShowAirVelocity;
             Interface.Label("LMB: INJECT SMOKE", {0.65f, 0.78f, 0.92f, 1.0f});
         }
-        if (Snow)
+        if (PhaseChange)
+        {
+            BuildPhaseChangeUI();
+        }
+        else if (Snow)
+        {
             BuildSnowUI();
+        }
         else if (Fluid || Air)
         {
             BuildSimulationBackendUI();
@@ -246,6 +257,11 @@ namespace Riemann2D::Viewer
                 std::max(Width - frame->PanelWidth, 1));
         }
 
+        if (PhaseChange)
+        {
+            frame->Camera.Center = {0, 1.35f};
+            frame->Camera.VerticalSize = std::max(4.2f, 5.4f * Height / std::max(Width - frame->PanelWidth, 1));
+        }
         frame->WorldDraws.push_back(BuildGridDraw());
         if (Fluid && RenderFluidSurface)
         {
@@ -271,6 +287,10 @@ namespace Riemann2D::Viewer
             frame->WorldDraws.push_back(BuildSmokeDraw(*Air));
         if (Snow)
             frame->WorldDraws.push_back(BuildSnowSurfaceDraw(*Snow, SnowQuality));
+        if (PhaseChange)
+        {
+            frame->WorldDraws.push_back(BuildPhaseChangeDraw2D(*PhaseChange));
+        }
         frame->WorldDraws.push_back(BuildWorldDraw());
         frame->UserInterfaceDraws.push_back(Interface.End());
         return frame;
@@ -281,6 +301,7 @@ namespace Riemann2D::Viewer
         for (std::size_t index = 0; index < Scenes.size(); ++index)
         {
             if (Scenes[index].Name == name || (name == "snow_simulation_2d" && index == SnowScene) ||
+                ((name == "melting_2d" || name == "phase_change_2d") && index == PhaseChangeScene) ||
                 (name == "domino_chain_2d" && index == DominoChainScene))
             {
                 SelectedScene = static_cast<int>(index);
@@ -290,6 +311,55 @@ namespace Riemann2D::Viewer
             }
         }
         return false;
+    }
+
+    void Viewer::BuildPhaseChangeUI()
+    {
+        const char* phases[] = {"FALLING", "HEATING", "COOLING", "SOLIDIFIED", "SLIDING"};
+        Interface.Label(std::string("PHASE: ") + phases[static_cast<int>(PhaseChange->GetPhase())]);
+        Interface.Label("TRIANGULAR SLIDE / BASAL HEATING", {0.65f, 0.78f, 0.92f, 1});
+        char text[80];
+        std::snprintf(text, sizeof(text), "LIQUID: %.1F%%", 100 * PhaseChange->GetStatistics().LiquidFraction);
+        Interface.Label(text);
+        Interface.Slider("TIME SCALE", PhaseChangeTimeScale, 0.5f, 2.0f);
+        if (Interface.Button("HEAT / MELT"))
+        {
+            PhaseChange->SetPhase(PhaseChangePhase2D::Heating);
+        }
+        if (Interface.Button("COOL / FREEZE"))
+        {
+            PhaseChange->SetPhase(PhaseChangePhase2D::Cooling);
+        }
+        if (Interface.Button(PhaseChangeCellSize == PhaseChangeDemoRealtimeCellSize2D ?
+            "QUALITY: REALTIME" : "QUALITY: HIGH DETAIL"))
+        {
+            PhaseChangeCellSize = PhaseChangeCellSize == PhaseChangeDemoRealtimeCellSize2D ?
+                PhaseChangeDemoHighDetailCellSize2D : PhaseChangeDemoRealtimeCellSize2D;
+            RebuildPhysicsScene();
+        }
+        const char* labels[] = {"CPU", "CUDA", "DIRECTCOMPUTE", "METAL"};
+        for (int i = 0; i < 4; ++i)
+        {
+            const PhaseChangeBackend2D backend = static_cast<PhaseChangeBackend2D>(i);
+            const bool available = PhaseChangeSimulation2D::IsBackendAvailable(backend);
+            if (Interface.Button(std::string(labels[i]) + (available ? "" : ": UNAVAILABLE"),
+                                 PhaseChange->GetBackend() == backend, available))
+            {
+                if (PhaseChange->SetBackend(backend))
+                {
+                    PreferredPhaseChangeBackend = backend;
+                }
+            }
+        }
+        std::snprintf(text, sizeof(text), "PARTICLES: %zu", PhaseChange->GetParticles().size());
+        Interface.Label(text);
+        std::snprintf(text, sizeof(text), "SOLVE: %.2F MS", SimulationMilliseconds);
+        Interface.Label(text);
+        if (!PhaseChange->GetBackendError().empty())
+        {
+            Interface.Label("BACKEND ERROR / CPU ACTIVE", {1, 0.5f, 0.25f, 1});
+            Interface.Label(PhaseChange->GetBackendError().substr(0, 28), {1, 0.5f, 0.25f, 1});
+        }
     }
 
     void Viewer::BuildSnowUI()
@@ -337,7 +407,8 @@ namespace Riemann2D::Viewer
 
     FluidComputeBackend Viewer::GetSimulationBackend() const
     {
-        return Fluid ? Fluid->GetBackend() : Air ? Air->GetBackend() : FluidComputeBackend::CPU;
+        return Fluid ? Fluid->GetBackend() : Air ? Air->GetBackend() :
+            PhaseChange ? static_cast<FluidComputeBackend>(PhaseChange->GetBackend()) : FluidComputeBackend::CPU;
     }
 
     void Viewer::BuildSimulationBackendUI()
@@ -392,16 +463,31 @@ namespace Riemann2D::Viewer
 
     Render::DrawPacket Viewer::BuildWorldDraw() const
     {
+        constexpr Render::Color dynamicBodyColor{0.18f, 0.62f, 0.9f, 1.0f};
         Render::DrawPacket solid;
         solid.DebugName = "Scene solids";
         solid.Topology = Render::PrimitiveTopology::Triangles;
+        if (PhaseChange)
+        {
+            constexpr Render::Color boundaryColor{0.18f, 0.23f, 0.30f, 1};
+            AddSolidBox(solid, {(PhaseChangeFloorLeft2D + PhaseChangeWallX2D) * 0.5f, -0.10f},
+                        {(PhaseChangeWallX2D - PhaseChangeFloorLeft2D) * 0.5f, 0.10f}, 0, boundaryColor);
+            AddSolidBox(solid, {PhaseChangeWallX2D + 0.06f, PhaseChangeWallHeight2D * 0.5f},
+                        {0.06f, PhaseChangeWallHeight2D * 0.5f}, 0, boundaryColor);
+            const Vector2 ramp = PhaseChangeSlideEnd2D - PhaseChangeSlideTop2D;
+            AddSolidPolygon(solid, {PhaseChangeSlideTop2D,
+                                    {PhaseChangeSlideTop2D.X, PhaseChangeSlideEnd2D.Y},
+                                    PhaseChangeSlideEnd2D}, {0, 0}, 0,
+                            boundaryColor);
+            AddSolidBox(solid, (PhaseChangeSlideTop2D + PhaseChangeSlideEnd2D) * 0.5f,
+                        {0.5f * ramp.Length(), 0.012f}, std::atan2(ramp.Y, ramp.X),
+                        boundaryColor);
+        }
         if (Snow)
         {
             const SnowCapsule2D& capsule = Snow->GetCapsule();
             AddSolidCapsule(solid, capsule.Center, capsule.HalfLength, capsule.Radius,
-                            Pi * 0.5f, {0.95f, 0.33f, 0.12f, 1});
-            AddSolidCapsule(solid, capsule.Center + Vector2{-0.06f,0.04f}, capsule.HalfLength * 0.86f,
-                            capsule.Radius * 0.72f, Pi * 0.5f, {1, 0.62f, 0.25f, 1});
+                            Pi * 0.5f, dynamicBodyColor);
             const float floorTop = Snow->GetSettings().BoundsMinimum.Y + Snow->GetSettings().CellSize;
             AddSolidBox(solid, {0, floorTop - 0.15f}, {8, 0.15f}, 0, {0.18f, 0.23f, 0.3f, 1});
         }
@@ -426,9 +512,7 @@ namespace Riemann2D::Viewer
                     : Render::Color{0.18f, 0.22f, 0.3f, 1.0f})
                 : SelectedScene == AirScene
                     ? Render::Color{0.55f, 0.58f, 0.62f, 1.0f}
-                : SelectedScene == FluidScene
-                    ? Render::Color{0.95f, 0.55f, 0.18f, 1.0f}
-                    : Render::Color{0.18f, 0.62f, 0.9f, 1.0f};
+                    : dynamicBodyColor;
             if (body->GetShape().GetType() == ShapeType2::Box)
             {
                 const Riemann2D::Box2& box = static_cast<const Box2&>(body->GetShape());
@@ -469,12 +553,18 @@ namespace Riemann2D::Viewer
         if (Destruction)
         {
             if (!Destruction->IsFractured())
+            {
                 AddSolidPolygon(solid, Destruction->GetIntactVertices(), Vector2::Zero(), 0.0f,
                                 {0.5f, 0.58f, 0.68f, 1.0f});
+            }
             else
+            {
                 for (const DestructionPiece2D& piece : Destruction->GetPieces())
+                {
                     AddSolidPolygon(solid, piece.LocalVertices, piece.Position, piece.Angle,
-                                    {0.62f, 0.4f, 0.24f, 1.0f});
+                                    dynamicBodyColor);
+                }
+            }
         }
 
         return solid;
@@ -712,7 +802,15 @@ namespace Riemann2D::Viewer
         FluidTankTransform = {};
         Air.reset();
         Snow.reset();
+        PhaseChange.reset();
         DestructionProjectile = nullptr;
+        if (SelectedScene == PhaseChangeScene)
+        {
+            PhaseChange = CreatePhaseChangeBoxDemo2D(PhaseChangeCellSize);
+            PhaseChange->SetBackend(PreferredPhaseChangeBackend);
+            SimulationMilliseconds = 0;
+            return;
+        }
         if (SelectedScene == SnowScene)
         {
             Snow = std::make_unique<SnowSimulation2D>();

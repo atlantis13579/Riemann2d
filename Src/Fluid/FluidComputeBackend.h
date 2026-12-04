@@ -28,7 +28,7 @@ namespace Riemann2D
     const ComputeShaderBackendInfo& GetComputeShaderBackendInfo();
     const ComputeShaderBackendInfo& GetMetalBackendInfo();
 
-    enum class GpuOperator { Liquid, Air, Snow };
+    enum class GpuOperator { Liquid, Air, Snow, PhaseChange };
     struct OperatorAvailability { bool Available = false; std::string Message; };
     // Availability describes build/device support; compilation and execution may still fail at use.
     const OperatorAvailability& GetOperatorAvailability(GpuOperator operation, FluidComputeBackend backend);

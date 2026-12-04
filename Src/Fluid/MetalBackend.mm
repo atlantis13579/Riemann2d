@@ -1,6 +1,6 @@
 #if defined(RIEMANN2D_HAS_METAL)
 #include "Fluid/FluidComputeBackend.h"
-#include "Compute/MetalCompute.h"
+#include "Core/MetalCompute.h"
 namespace Riemann2D
 {
     const ComputeShaderBackendInfo &GetMetalBackendInfo()

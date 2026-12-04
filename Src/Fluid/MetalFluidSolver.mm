@@ -1,7 +1,7 @@
 #include <functional>
-#if defined(_WIN32) && defined(RIEMANN2D_HAS_DX11)
+#if defined(RIEMANN2D_HAS_METAL)
 #include "Fluid/GpuFluidSolvers.h"
-#include "Compute/DX11Compute.h"
+#include "Core/MetalCompute.h"
 
 #include "Fluid/FluidSimulation2D.h"
 
@@ -13,13 +13,13 @@ namespace Riemann2D
 {
     namespace
     {
-        using namespace DX11Compute;
+        using namespace MetalCompute;
         const char *FluidShaders =
-#include "FluidDX11Kernels.h"
+#include "FluidMetalKernels.h"
             ;
-        class DX11FluidSolver final : public FluidGpuSolver
+        class MetalFluidSolver final : public FluidGpuSolver
         {
-            std::unique_ptr<DX11Device> Queue;
+            std::unique_ptr<MetalDevice> Queue;
             SharedBuffer Particles, Scratch, Previous, Lambdas, Heads, Next;
             SharedProgram ClearHeads, Predict, BuildGrid, DensityLambda, Correct, Reconstruct, Viscosity;
             std::vector<FluidParticle2D> Readback;
@@ -32,7 +32,7 @@ namespace Riemann2D
                 {
                     if (!Queue)
                     {
-                        Queue = CreateDX11Device();
+                        Queue = CreateMetalDevice();
                         if (!Queue)
                             throw std::runtime_error("Compute Shader support was not built");
                         ClearHeads = Queue->CreateProgram(FluidShaders, "ClearHeads");
@@ -89,23 +89,16 @@ namespace Riemann2D
                     p.Float(21, settings.BoundaryRestitution);
                     p.Float(22, deltaTime);
                     static_assert(sizeof(FluidParticle2D) == 5 * sizeof(float), "GPU particle layout must match");
-                    ReserveDX11Buffer(*Queue, Particles, count * sizeof(FluidParticle2D));
-                    ReserveDX11Buffer(*Queue, Scratch, Particles->Size);
-                    ReserveDX11Buffer(*Queue, Previous, count * 2 * sizeof(float));
-                    ReserveDX11Buffer(*Queue, Lambdas, count * sizeof(float));
-                    ReserveDX11Buffer(*Queue, Next, count * sizeof(int));
-                    ReserveDX11Buffer(*Queue, Heads, cells * sizeof(int));
+                    ReserveMetalBuffer(*Queue, Particles, count * sizeof(FluidParticle2D));
+                    ReserveMetalBuffer(*Queue, Scratch, Particles->Size);
+                    ReserveMetalBuffer(*Queue, Previous, count * 2 * sizeof(float));
+                    ReserveMetalBuffer(*Queue, Lambdas, count * sizeof(float));
+                    ReserveMetalBuffer(*Queue, Next, count * sizeof(int));
+                    ReserveMetalBuffer(*Queue, Heads, cells * sizeof(int));
                     Readback.resize(count);
                     Queue->Upload(Particles, particles.data(), particles.size() * sizeof(FluidParticle2D));
-                    struct DispatchCallable
-                    {
-                        DX11FluidSolver* capturedOwner;
-                        Constants& p;
-
-                        void operator()(const SharedProgram &program, int threads) const
-                        { capturedOwner->Queue->Dispatch(program, {capturedOwner->Particles, capturedOwner->Scratch, capturedOwner->Heads, capturedOwner->Next, capturedOwner->Lambdas, capturedOwner->Previous}, p, threads); }
-                    };
-                    const DispatchCallable dispatch{this, p};
+                    const std::function<void(const SharedProgram &, int)> dispatch = [&](const SharedProgram &program, int threads)
+                    { Queue->Dispatch(program, {Particles, Scratch, Heads, Next, Lambdas, Previous}, p, threads); };
                     const std::function<void()> rebuild = [&]
                     {
                         dispatch(ClearHeads, cells);
@@ -142,9 +135,9 @@ namespace Riemann2D
             }
         };
     } // namespace
-    std::unique_ptr<FluidGpuSolver> CreateDX11FluidSolver()
+    std::unique_ptr<FluidGpuSolver> CreateMetalFluidSolver()
     {
-        return std::make_unique<DX11FluidSolver>();
+        return std::make_unique<MetalFluidSolver>();
     }
 } // namespace Riemann2D
 

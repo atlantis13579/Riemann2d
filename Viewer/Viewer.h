@@ -9,6 +9,7 @@
 #include "Destruction/DestructionSet2D.h"
 #include "Dynamics/Ragdoll2D.h"
 #include "Continuum/SnowSimulation2D.h"
+#include "PhaseChangeDemo2D.h"
 
 #include <cstdint>
 #include <string>
@@ -39,7 +40,8 @@ namespace Riemann2D::Viewer
             AirScene,
             DestructionScene,
             RagdollScene,
-            SnowScene
+            SnowScene,
+            PhaseChangeScene
         };
 
         struct Scene
@@ -67,6 +69,7 @@ namespace Riemann2D::Viewer
         void ConfineFluidBodiesToTank();
         void BuildSimulationBackendUI();
         void BuildSnowUI();
+        void BuildPhaseChangeUI();
 
         Render::Renderer2 Renderer;
         Render::ImmediateUI Interface;
@@ -85,6 +88,10 @@ namespace Riemann2D::Viewer
         bool Paused = false;
         ContinuumQuality SnowQuality = ContinuumQuality::Realtime;
         std::unique_ptr<SnowSimulation2D> Snow;
+        std::unique_ptr<PhaseChangeSimulation2D> PhaseChange;
+        float PhaseChangeCellSize = PhaseChangeDemoRealtimeCellSize2D;
+        float PhaseChangeTimeScale = PhaseChangeDemoTimeScale2D;
+        PhaseChangeBackend2D PreferredPhaseChangeBackend = PhaseChangeBackend2D::CPU;
         float AnimationTime = 0.0f;
         float SimulationMilliseconds = 0.0f;
         FluidComputeBackend PreferredFluidBackend = FluidComputeBackend::CPU;

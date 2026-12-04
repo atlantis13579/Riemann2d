@@ -1,6 +1,6 @@
 #if defined(_WIN32) && defined(RIEMANN2D_HAS_DX11)
 #include "Fluid/FluidComputeBackend.h"
-#include "Compute/DX11Compute.h"
+#include "Core/DX11Compute.h"
 namespace Riemann2D
 {
     const ComputeShaderBackendInfo &GetComputeShaderBackendInfo()

@@ -257,7 +257,9 @@ R2_TEST("Static tree queries match brute force results")
         for (const StaticAABBTree2::Item& item : items)
         {
             if (item.Bounds.Overlaps(query))
+            {
                 expected.push_back(item.Payload);
+            }
         }
         std::vector<std::uint32_t> actual;
         tree.Query(query, actual);

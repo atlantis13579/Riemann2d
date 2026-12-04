@@ -65,10 +65,11 @@ endif()
 if(APPLE AND RIEMANN2D_ENABLE_METAL)
     enable_language(OBJCXX)
     set(RIEMANN2D_METAL_SOURCES
-        "${RIEMANN2D_ROOT_DIR}/Src/Fluid/Metal/MetalBackend.mm"
-        "${RIEMANN2D_ROOT_DIR}/Src/Fluid/Metal/MetalFluidSolver.mm"
-        "${RIEMANN2D_ROOT_DIR}/Src/Fluid/Metal/MetalAirSolver.mm"
-        "${RIEMANN2D_ROOT_DIR}/Src/Continuum/Metal/MetalSnowSolver.mm")
+        "${RIEMANN2D_ROOT_DIR}/Src/Fluid/MetalBackend.mm"
+        "${RIEMANN2D_ROOT_DIR}/Src/Fluid/MetalFluidSolver.mm"
+        "${RIEMANN2D_ROOT_DIR}/Src/Fluid/MetalAirSolver.mm"
+        "${RIEMANN2D_ROOT_DIR}/Src/Continuum/MetalSnowSolver.mm"
+        "${RIEMANN2D_ROOT_DIR}/Src/Continuum/MetalPhaseChangeSolver2D.mm")
     target_sources(Riemann2D PRIVATE ${RIEMANN2D_METAL_SOURCES})
     set_property(TARGET Riemann2D PROPERTY OBJCXX_STANDARD 17)
     set_source_files_properties(${RIEMANN2D_METAL_SOURCES} PROPERTIES COMPILE_FLAGS "-fobjc-arc")
@@ -95,7 +96,7 @@ if(RIEMANN2D_ENABLE_CUDA AND NOT APPLE)
         else()
             list(APPEND cuda_host_flags "-Xcompiler=-fPIC")
         endif()
-        foreach(cuda_path Fluid/Cuda/CudaFluidSolver Fluid/Cuda/CudaAirSolver Continuum/CudaSnowSolver2D)
+        foreach(cuda_path Fluid/CudaFluidSolver Fluid/CudaAirSolver Continuum/CudaSnowSolver2D Continuum/CudaPhaseChangeSolver2D)
             get_filename_component(cuda_source "${cuda_path}" NAME)
             set(cuda_object "${CMAKE_CURRENT_BINARY_DIR}/Cuda/$<CONFIG>/${cuda_source}${CMAKE_CXX_OUTPUT_EXTENSION}")
             add_custom_command(OUTPUT "${cuda_object}"
@@ -106,8 +107,8 @@ if(RIEMANN2D_ENABLE_CUDA AND NOT APPLE)
                     -o "${cuda_object}"
                 DEPENDS "${RIEMANN2D_ROOT_DIR}/Src/${cuda_path}.cu"
                     ${RIEMANN2D_HEADERS}
-                    "${RIEMANN2D_ROOT_DIR}/Src/Fluid/Cuda/CudaCommon.cuh"
-                    "${RIEMANN2D_ROOT_DIR}/Src/Fluid/Cuda/CudaSolvers.h"
+                    "${RIEMANN2D_ROOT_DIR}/Src/Fluid/CudaCommon.cuh"
+                    "${RIEMANN2D_ROOT_DIR}/Src/Fluid/CudaSolvers.h"
                     "${RIEMANN2D_ROOT_DIR}/Src/Fluid/FluidSimulation2D.h"
                     "${RIEMANN2D_ROOT_DIR}/Src/Fluid/AerodynamicsSimulation2D.h"
                 VERBATIM)
@@ -145,6 +146,8 @@ set(RIEMANN2D_VIEWER_RENDER_SOURCES
 )
 
 set(RIEMANN2D_VIEWER_COMMON_SOURCES
+    "${RIEMANN2D_ROOT_DIR}/Viewer/PhaseChangeDemo2D.cpp"
+    "${RIEMANN2D_ROOT_DIR}/Viewer/PhaseChangeDemo2D.h"
     "${RIEMANN2D_ROOT_DIR}/Viewer/DominoChainDemo.cpp"
     "${RIEMANN2D_ROOT_DIR}/Viewer/DominoChainDemo.h"
     "${RIEMANN2D_ROOT_DIR}/Viewer/SnowSurfaceBuilder.cpp"

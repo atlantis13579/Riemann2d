@@ -1,5 +1,5 @@
 #include "FluidComputeBackend.h"
-#include "Cuda/CudaSolvers.h"
+#include "CudaSolvers.h"
 #include "Continuum/SnowGpuSolver2D.h"
 #include <array>
 #include <exception>
@@ -46,11 +46,11 @@ namespace Riemann2D
 #endif
     namespace
     {
-        using Capabilities = std::array<std::array<OperatorAvailability, 4>, 3>;
+        using Capabilities = std::array<std::array<OperatorAvailability, 4>, 4>;
         Capabilities Probe()
         {
             Capabilities Result;
-            // These three operators are compiled together for each native backend.
+            // All operators are compiled together for each native backend.
             for (int Backend = 0; Backend < 4; ++Backend)
             {
                 OperatorAvailability Entry;
@@ -93,7 +93,7 @@ namespace Riemann2D
         const int O = static_cast<int>(Operation), B = static_cast<int>(Backend);
         static const OperatorAvailability Invalid{false, "Unknown operator or backend"};
         static const OperatorAvailability CPU{true, "CPU available"};
-        if (O < 0 || O >= 3 || B < 0 || B >= 4)
+        if (O < 0 || O >= 4 || B < 0 || B >= 4)
             return Invalid;
         return B == 0 ? CPU : GetCapabilities()[O][B];
     }
