@@ -35,6 +35,7 @@ Riemann2D is a 2D physics engine with zero dependencies. It is the 2D version of
     * Quadratic B-spline MPM with PIC/FLIP, APIC, and MLS-MPM transfers
     * Fixed-corotated snow elasticity, compression hardening, Hencky elasticity, and Drucker-Prager sand plasticity
     * CFL-limited integration, viscous stress, and moving capsule friction
+    * Phase-change Material Point Method
 
 ## Examples
 
@@ -61,6 +62,12 @@ https://github.com/user-attachments/assets/a38d7009-2112-4747-b0a1-2713b3c4ea50
 #### 2D Snow Simulation
 
 https://github.com/user-attachments/assets/92aebf56-2aa9-4fdc-90dc-c521da4c65f6
+
+#### 2D Phase Change Simulation
+
+https://github.com/user-attachments/assets/bba6629d-8c5b-4783-939b-68dd3071e58b
+
+
 
 
 
