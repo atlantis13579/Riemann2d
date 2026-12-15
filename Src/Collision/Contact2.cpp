@@ -72,7 +72,7 @@ namespace Riemann2D
             Vector2 localDelta = localCenter - closest;
             float distanceSquared = localDelta.SquareLength();
 
-            if (distanceSquared <= Epsilon)
+            if (distanceSquared <= Epsilon * Epsilon)
             {
                 const float distanceX = half.X - std::abs(localCenter.X);
                 const float distanceY = half.Y - std::abs(localCenter.Y);
@@ -123,32 +123,35 @@ namespace Riemann2D
                 const float minimumA = WorldSupport(bodyA, -axis).Dot(axis);
                 const float maximumB = WorldSupport(bodyB, axis).Dot(axis);
                 const float minimumB = WorldSupport(bodyB, -axis).Dot(axis);
-                const float overlap = std::min(maximumA, maximumB) - std::max(minimumA, minimumB);
-                if (overlap < 0.0f)
+                if (maximumA < minimumB || maximumB < minimumA)
                 {
                     return false;
                 }
+                const float pushPositive = maximumA - minimumB;
+                const float pushNegative = maximumB - minimumA;
+                const float overlap = std::min(pushPositive, pushNegative);
                 if (overlap < minimumOverlap)
                 {
                     minimumOverlap = overlap;
-                    bestAxis = axis;
+                    bestAxis = pushPositive < pushNegative ? axis : -axis;
                     bestAxisIndex = axisIndex;
                 }
             }
-            if ((transformB.Position - transformA.Position).Dot(bestAxis) < 0.0f)
-            {
-                bestAxis = -bestAxis;
-            }
             contact.Normal = bestAxis;
             contact.Penetration = minimumOverlap;
-            const Vector2 supportA = WorldBoxContactSupport(bodyA, bestAxis);
-            const Vector2 supportB = WorldBoxContactSupport(bodyB, -bestAxis);
-            // Preserve the incident vertex's tangential coordinate. Averaging the body
-            // centers places every symmetric box contact on the center line and erases
-            // the torque generated when a tilted box first touches a flat surface.
+            const RigidBody2D& referenceBody = bestAxisIndex < 2 ? bodyA : bodyB;
+            const RigidBody2D& incidentBody = bestAxisIndex < 2 ? bodyB : bodyA;
+            const Vector2 incidentNormal = bestAxisIndex < 2 ? -bestAxis : bestAxis;
+            Vector2 contactPoint = WorldBoxContactSupport(incidentBody, incidentNormal);
+            const Box2& refBox = static_cast<const Box2&>(referenceBody.GetShape());
+            const Vector2 refHalf = refBox.GetHalfExtent();
+            Vector2 localContact = referenceBody.GetTransform().InverseTransformPoint(contactPoint);
+            localContact.X = Clamp(localContact.X, -refHalf.X, refHalf.X);
+            localContact.Y = Clamp(localContact.Y, -refHalf.Y, refHalf.Y);
+            contactPoint = referenceBody.GetTransform().TransformPoint(localContact);
             contact.Point = bestAxisIndex < 2
-                ? supportB + 0.5f * minimumOverlap * bestAxis
-                : supportA - 0.5f * minimumOverlap * bestAxis;
+                ? contactPoint + 0.5f * minimumOverlap * bestAxis
+                : contactPoint - 0.5f * minimumOverlap * bestAxis;
             return true;
         }
 

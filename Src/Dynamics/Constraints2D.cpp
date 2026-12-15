@@ -501,7 +501,7 @@ namespace Riemann2D
         const bool ySolved = SolveAxisPosition(Description.BodyA, Description.BodyB, desiredPosition, actualPosition,
             Vector2::UnitY(), error.Y * Description.CorrectionFactor, Description.Settings);
         const bool angleSolved = SolveAnglePosition(Description.BodyA, Description.BodyB,
-            (Description.BodyB->GetTransform().Angle - Description.BodyA->GetTransform().Angle -
+            WrapAngle(Description.BodyB->GetTransform().Angle - Description.BodyA->GetTransform().Angle -
                 Description.AngularOffset) * Description.CorrectionFactor, Description.Settings);
         return xSolved && ySolved && angleSolved;
     }
@@ -522,8 +522,21 @@ namespace Riemann2D
         const float omega = 2.0f * Pi * std::max(0.0f, Description.Frequency);
         const float damping = 2.0f * std::max(0.0f, Description.Damping) * omega;
         const float maxImpulse = std::max(0.0f, Description.MaxForce) * step;
-        const Vector2 desiredImpulse = -(omega * omega * error + damping * velocity) *
-            (Description.Body->GetInverseMass() > Epsilon ? step / Description.Body->GetInverseMass() : 0.0f);
+        const Vector2 radius = point - Description.Body->GetTransform().Position;
+        const float invMass = Description.Body->GetInverseMass();
+        const float invInertia = Description.Body->GetInverseInertia();
+        const float k00 = invMass + radius.Y * radius.Y * invInertia;
+        const float k01 = -radius.X * radius.Y * invInertia;
+        const float k11 = invMass + radius.X * radius.X * invInertia;
+        const float det = k00 * k11 - k01 * k01;
+        if (det <= Epsilon)
+        {
+            return;
+        }
+        const Vector2 deltaVelocity = -(omega * omega * error + damping * velocity) * step;
+        const Vector2 desiredImpulse{
+            (k11 * deltaVelocity.X - k01 * deltaVelocity.Y) / det,
+            (-k01 * deltaVelocity.X + k00 * deltaVelocity.Y) / det};
         Vector2 impulse = desiredImpulse;
         const float length = impulse.Length();
         if (length > maxImpulse && length > Epsilon)
@@ -533,15 +546,7 @@ namespace Riemann2D
 
     bool MouseConstraint2D::SolvePosition()
     {
-        if (!Description.Body || !IsDynamic(Description.Body))
-            return true;
-        const Vector2 point = WorldAnchor(Description.Body, Description.LocalAnchor);
-        const Vector2 error = point - Description.Target;
-        const bool xSolved = SolveAxisPosition(nullptr, Description.Body, Description.Target, point,
-            Vector2::UnitX(), error.X, Description.Settings);
-        const bool ySolved = SolveAxisPosition(nullptr, Description.Body, Description.Target, point,
-            Vector2::UnitY(), error.Y, Description.Settings);
-        return xSolved && ySolved;
+        return true;
     }
 
     PulleyConstraint2D::PulleyConstraint2D(const PulleyConstraintDesc2D& description)

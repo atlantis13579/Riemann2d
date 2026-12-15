@@ -179,8 +179,8 @@ namespace Riemann2D
         if (!Width || position.X < BoundsMinimum.X || position.Y < BoundsMinimum.Y ||
             position.X >= BoundsMaximum.X || position.Y >= BoundsMaximum.Y)
             return;
-        const int x = static_cast<int>((position.X - BoundsMinimum.X) * InverseCellSize.X);
-        const int y = static_cast<int>((position.Y - BoundsMinimum.Y) * InverseCellSize.Y);
+        const int x = std::clamp(static_cast<int>((position.X - BoundsMinimum.X) * InverseCellSize.X), 0, Width - 1);
+        const int y = std::clamp(static_cast<int>((position.Y - BoundsMinimum.Y) * InverseCellSize.Y), 0, Height - 1);
         if (RigidBoundary.IsSolid(x, y))
             return;
         Density[y * Width + x] = std::max(0.0f, Density[y * Width + x] + amount);
@@ -191,8 +191,8 @@ namespace Riemann2D
         if (!Width || position.X < BoundsMinimum.X || position.Y < BoundsMinimum.Y ||
             position.X >= BoundsMaximum.X || position.Y >= BoundsMaximum.Y)
             return;
-        const int x = static_cast<int>((position.X - BoundsMinimum.X) * InverseCellSize.X);
-        const int y = static_cast<int>((position.Y - BoundsMinimum.Y) * InverseCellSize.Y);
+        const int x = std::clamp(static_cast<int>((position.X - BoundsMinimum.X) * InverseCellSize.X), 0, Width - 1);
+        const int y = std::clamp(static_cast<int>((position.Y - BoundsMinimum.Y) * InverseCellSize.Y), 0, Height - 1);
         if (x > 0)
             U[y * (Width + 1) + x] += 0.5f * velocity.X;
         if (x + 1 < Width)

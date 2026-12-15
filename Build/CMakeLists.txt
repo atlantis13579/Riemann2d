@@ -101,8 +101,8 @@ if(RIEMANN2D_ENABLE_CUDA AND NOT APPLE)
             set(cuda_object "${CMAKE_CURRENT_BINARY_DIR}/Cuda/$<CONFIG>/${cuda_source}${CMAKE_CXX_OUTPUT_EXTENSION}")
             add_custom_command(OUTPUT "${cuda_object}"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/Cuda/$<CONFIG>"
-                COMMAND "${CUDAToolkit_NVCC_EXECUTABLE}" --std=c++17 -O3 --fmad=false
-                    ${cuda_architecture_flags} ${cuda_host_flags} -ccbin "${CMAKE_CXX_COMPILER}"
+                COMMAND "${CUDAToolkit_NVCC_EXECUTABLE}" --std=c++17 $<IF:$<CONFIG:Debug>,-O0,-O3> --fmad=false
+                    -DRIEMANN2D_HAS_CUDA=1 ${cuda_architecture_flags} ${cuda_host_flags} -ccbin "${CMAKE_CXX_COMPILER}"
                     "-I${RIEMANN2D_ROOT_DIR}/Src" -c "${RIEMANN2D_ROOT_DIR}/Src/${cuda_path}.cu"
                     -o "${cuda_object}"
                 DEPENDS "${RIEMANN2D_ROOT_DIR}/Src/${cuda_path}.cu"

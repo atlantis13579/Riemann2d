@@ -74,7 +74,6 @@
     const NSSize size = view.bounds.size;
     const int width = static_cast<int>(size.width * scale);
     const int height = static_cast<int>(size.height * scale);
-    MetalLayer.drawableSize = CGSizeMake(width, height);
     Viewer->SetDisplayScale(static_cast<float>(scale));
     Viewer->Resize(width, height);
 

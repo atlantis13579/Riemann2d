@@ -121,14 +121,14 @@ namespace Riemann2D
             const float ab = (b - a).Cross(-a);
             const float bc = (c - b).Cross(-b);
             const float ca = (a - c).Cross(-c);
-            const float scale = std::max({(b - a).Length(), (c - b).Length(),
-                                          (a - c).Length(), 1.0f});
-            const float tolerance = CollisionTolerance * scale;
+            const float tolAB = CollisionTolerance * (b - a).Length();
+            const float tolBC = CollisionTolerance * (c - b).Length();
+            const float tolCA = CollisionTolerance * (a - c).Length();
             if (area > 0.0f)
             {
-                return ab >= -tolerance && bc >= -tolerance && ca >= -tolerance;
+                return ab >= -tolAB && bc >= -tolBC && ca >= -tolCA;
             }
-            return ab <= tolerance && bc <= tolerance && ca <= tolerance;
+            return ab <= tolAB && bc <= tolBC && ca <= tolCA;
         }
 
         bool ReduceTriangle(Simplex& simplex, Vector2& direction)
@@ -239,7 +239,7 @@ namespace Riemann2D
                     return false;
                 }
 
-                const float scaledTolerance = CollisionTolerance * std::max(direction.Length(), 1.0f);
+                const float scaledTolerance = CollisionTolerance * direction.Length();
                 if (vertex.Point.Dot(direction) < -scaledTolerance)
                 {
                     return false;
@@ -359,11 +359,15 @@ namespace Riemann2D
                 Vector2 normal{edge.Y, -edge.X};
                 normal = normal.SafeUnit();
                 float distance = normal.Dot(polytope[index].Point);
-                if (distance < 0.0f && distance > -CollisionTolerance)
+                if (distance < -CollisionTolerance)
+                {
+                    return false;
+                }
+                if (distance < 0.0f)
                 {
                     distance = 0.0f;
                 }
-                if (distance >= 0.0f && distance < candidate.Distance)
+                if (distance < candidate.Distance)
                 {
                     candidate.Index = index;
                     candidate.Normal = normal;

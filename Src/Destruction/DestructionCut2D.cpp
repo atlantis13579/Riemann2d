@@ -16,28 +16,39 @@ namespace Riemann2D
         {
             std::vector<Vector2> output;
             if (polygon.empty())
+            {
                 return output;
+            }
             for (std::size_t index = 0; index < polygon.size(); ++index)
             {
                 const Vector2 current = polygon[index];
                 const Vector2 next = polygon[(index + 1) % polygon.size()];
-                const float currentDistance = (current - point).Dot(normal);
-                const float nextDistance = (next - point).Dot(normal);
-                const bool currentInside = keepPositive ? currentDistance >= -Epsilon :
-                                                        currentDistance <= Epsilon;
-                const bool nextInside = keepPositive ? nextDistance >= -Epsilon :
-                                                     nextDistance <= Epsilon;
-                if (currentInside)
-                    output.push_back(current);
-                if (currentInside != nextInside)
+                const float rawCurrent = (current - point).Dot(normal);
+                const float rawNext = (next - point).Dot(normal);
+                const float currentDistance = keepPositive ? rawCurrent : -rawCurrent;
+                const float nextDistance = keepPositive ? rawNext : -rawNext;
+                const int currentSign = currentDistance > Epsilon ? 1 : (currentDistance < -Epsilon ? -1 : 0);
+                const int nextSign = nextDistance > Epsilon ? 1 : (nextDistance < -Epsilon ? -1 : 0);
+                if (currentSign >= 0)
                 {
-                    const float denominator = currentDistance - nextDistance;
-                    if (std::abs(denominator) > Epsilon)
+                    if (output.empty() || (current - output.back()).SquareLength() > Epsilon * Epsilon)
                     {
-                        const float fraction = currentDistance / denominator;
-                        output.push_back(current + fraction * (next - current));
+                        output.push_back(current);
                     }
                 }
+                if (currentSign * nextSign < 0)
+                {
+                    const float fraction = currentDistance / (currentDistance - nextDistance);
+                    const Vector2 intersection = current + fraction * (next - current);
+                    if (output.empty() || (intersection - output.back()).SquareLength() > Epsilon * Epsilon)
+                    {
+                        output.push_back(intersection);
+                    }
+                }
+            }
+            if (output.size() > 1 && (output.front() - output.back()).SquareLength() <= Epsilon * Epsilon)
+            {
+                output.pop_back();
             }
             return output;
         }

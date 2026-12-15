@@ -116,11 +116,13 @@ MpmSvd MSvd(float4 f)
 
     float2 first = MApply(f, float2(co, si)), second = MApply(f, float2(-si, co));
 
-    s.Stretch = max(float2(length(first), length(second)), float2(1.e-6, 1.e-6));
+    float s0 = length(first);
 
-    float2 u = first / s.Stretch.x;
+    float2 u = s0 > 1.e-6 ? first / s0 : float2(1, 0);
 
-    s.U = s.Stretch.x <= 1.e-6 ? MIdentity() : float4(u.x, -u.y, u.y, u.x);
+    s.Stretch = float2(max(s0, 1.e-6), dot(float2(-u.y, u.x), second));
+
+    s.U = float4(u.x, -u.y, u.y, u.x);
 
     return s;
 }

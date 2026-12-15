@@ -229,7 +229,13 @@ namespace Riemann2D::Render
             if (Inflight)
             {
                 for (int index = 0; index < 3; ++index)
+                {
                     dispatch_semaphore_wait(Inflight, DISPATCH_TIME_FOREVER);
+                }
+                for (int index = 0; index < 3; ++index)
+                {
+                    dispatch_semaphore_signal(Inflight);
+                }
                 Inflight = nullptr;
             }
             for (NSMutableArray<id<MTLTexture>>* &textures : FieldTextures)

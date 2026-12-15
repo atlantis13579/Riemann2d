@@ -79,7 +79,7 @@ namespace Riemann2D
     {
         if (backend == SolverBackend2D::ScalarCPU)
             return true;
-#if defined(__SSE2__) || defined(_M_X64) || defined(__ARM_NEON) || defined(__ARM_NEON__)
+#if defined(RIEMANN2D_LINEAR_ALGEBRA_SSE2) || defined(RIEMANN2D_LINEAR_ALGEBRA_NEON)
         return backend == SolverBackend2D::SIMDCPU;
 #else
         return false;

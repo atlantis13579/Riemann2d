@@ -51,13 +51,13 @@ namespace Riemann2D::Continuum
         result.V = {cosine, -sine, sine, cosine};
         const float x0 = f.X(cosine, sine), y0 = f.Y(cosine, sine);
         const float x1 = f.X(-sine, cosine), y1 = f.Y(-sine, cosine);
-        result.X = fmaxf(sqrtf(x0 * x0 + y0 * y0), 1.e-6f);
-        result.Y = fmaxf(sqrtf(x1 * x1 + y1 * y1), 1.e-6f);
-        const float ux = x0 / result.X, uy = y0 / result.X;
+        const float s0 = sqrtf(x0 * x0 + y0 * y0);
+        result.X = fmaxf(s0, 1.e-6f);
+        const float ux = s0 > 1.e-6f ? x0 / s0 : 1.0f;
+        const float uy = s0 > 1.e-6f ? y0 / s0 : 0.0f;
         // Proper rotations prevent numerical inversions from creating tensile sand.
         result.U = {ux, -uy, uy, ux};
-        if (result.X <= 1.e-6f)
-            result.U = Matrix2::Identity();
+        result.Y = -uy * x1 + ux * y1;
         return result;
     }
 

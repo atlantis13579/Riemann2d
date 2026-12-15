@@ -124,32 +124,41 @@ namespace Riemann2D
             residual = q;
             std::vector<bool> active(static_cast<std::size_t>(size), false);
 
+            bool removed = false;
             for (int iteration = 0; iteration < size * 6 + 8; ++iteration)
             {
                 int addIndex = -1;
-                float mostNegative = -1.0e-5f;
-                for (int index = 0; index < size; ++index)
+                if (!removed)
                 {
-                    if (!active[static_cast<std::size_t>(index)] &&
-                        residual[static_cast<std::size_t>(index)] < mostNegative)
+                    float mostNegative = -1.0e-5f;
+                    for (int index = 0; index < size; ++index)
                     {
-                        mostNegative = residual[static_cast<std::size_t>(index)];
-                        addIndex = index;
+                        if (!active[static_cast<std::size_t>(index)] &&
+                            residual[static_cast<std::size_t>(index)] < mostNegative)
+                        {
+                            mostNegative = residual[static_cast<std::size_t>(index)];
+                            addIndex = index;
+                        }
+                    }
+                    if (addIndex >= 0)
+                    {
+                        active[static_cast<std::size_t>(addIndex)] = true;
                     }
                 }
-                if (addIndex >= 0)
-                {
-                    active[static_cast<std::size_t>(addIndex)] = true;
-                }
+                removed = false;
 
                 std::vector<int> activeIndices;
                 for (int index = 0; index < size; ++index)
                 {
                     if (active[static_cast<std::size_t>(index)])
+                    {
                         activeIndices.push_back(index);
+                    }
                 }
                 if (activeIndices.empty())
                 {
+                    std::fill(lambda.begin(), lambda.end(), 0.0f);
+                    residual = q;
                     break;
                 }
 
@@ -170,18 +179,18 @@ namespace Riemann2D
                 std::vector<float> activeSolution;
                 if (!SolveLinearSystem(activeMatrix, activeRhs, activeSolution, activeSize))
                 {
-                    active[static_cast<std::size_t>(activeIndices.back())] = false;
+                    const int dropIndex = addIndex >= 0 ? addIndex : activeIndices.back();
+                    active[static_cast<std::size_t>(dropIndex)] = false;
+                    removed = true;
                     continue;
                 }
 
-                std::fill(lambda.begin(), lambda.end(), 0.0f);
                 int removeIndex = -1;
                 float mostNegativeLambda = -1.0e-5f;
                 for (int index = 0; index < activeSize; ++index)
                 {
                     const int originalIndex = activeIndices[static_cast<std::size_t>(index)];
                     const float value = activeSolution[static_cast<std::size_t>(index)];
-                    lambda[static_cast<std::size_t>(originalIndex)] = value;
                     if (value < mostNegativeLambda)
                     {
                         mostNegativeLambda = value;
@@ -191,7 +200,15 @@ namespace Riemann2D
                 if (removeIndex >= 0)
                 {
                     active[static_cast<std::size_t>(removeIndex)] = false;
+                    removed = true;
                     continue;
+                }
+
+                std::fill(lambda.begin(), lambda.end(), 0.0f);
+                for (int index = 0; index < activeSize; ++index)
+                {
+                    const int originalIndex = activeIndices[static_cast<std::size_t>(index)];
+                    lambda[static_cast<std::size_t>(originalIndex)] = activeSolution[static_cast<std::size_t>(index)];
                 }
 
                 Multiply(matrix, lambda, residual, size, backend);
